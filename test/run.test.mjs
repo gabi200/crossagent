@@ -382,3 +382,16 @@ test('concurrent read-only runs in the same dir keep separate progress files', a
   }
   assert.equal(git(s.dir, 'status', '--porcelain'), '');
 });
+
+test('codex attempts sync Codex limits; a throwing sync only logs a warning', async () => {
+  const s = setup({ config: { allowed_models: ['x-model'] } });
+  const routing = { models: { 'x-model': { provider: 'openai', tier: 2, harnesses: { codex: 'x-id' } } }, types: { coding: ['x-model'] } };
+  const calls = [];
+  const base = { env: s.env, routing, adapters: fakeAdapters(s.log) };
+  const ok = await runTask({ projectDir: s.dir, taskText: 't', type: 'coding', deps: { ...base, syncCodex: (o) => calls.push(o) } });
+  assert.equal(ok.status, 'done');
+  assert.equal(calls.length, 1);
+  const bad = await runTask({ projectDir: s.dir, taskText: 't', type: 'coding', deps: { ...base, syncCodex: () => { throw new Error('boom'); } } });
+  assert.equal(bad.status, 'done');
+  assert.match(logMd(s.dir), /could not read Codex rate limits: boom/);
+});

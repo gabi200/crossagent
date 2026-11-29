@@ -14,6 +14,7 @@ export const DEFAULTS = {
   cooldown_minutes: 60,
   run_timeout_minutes: 60,
   permissions: 'edit',
+  chain_command: null,
 };
 
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);

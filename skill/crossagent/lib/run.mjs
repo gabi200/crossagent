@@ -12,6 +12,7 @@ import { ADAPTERS } from './harnesses/index.mjs';
 import { readHarnesses } from './detect.mjs';
 import { spawnHarness } from './spawn.mjs';
 import { composeRunHandoff, writeRunHandoff, appendLog } from './handoff.mjs';
+import { syncCodex } from './sources/codex.mjs';
 import { isGitRepo, createWorktree, worktreeDiff, excludeStateFiles } from './worktree.mjs';
 
 const POLL_MS = 30000;
@@ -285,6 +286,9 @@ export async function runTask({ projectDir, taskText, type, tier = 1, modelKey =
       if (attempt.outcome !== 'auth') {
         const u = parsed.usage ?? {};
         recordRun(pick.provider, { inputTokens: u.inputTokens ?? 0, outputTokens: u.outputTokens ?? 0, costUsd: u.costUsd ?? 0, requests: 1 }, { env, now: now() });
+      }
+      if (pick.harness === 'codex') {
+        try { (deps.syncCodex ?? syncCodex)({ env }); } catch (e) { warn(`could not read Codex rate limits: ${e.message}`); }
       }
       fs.writeFileSync(record.outputFile, attempt.outcome === 'ok' ? `${parsed.text}\n` : `${tail(raw)}\n`);
       save();
