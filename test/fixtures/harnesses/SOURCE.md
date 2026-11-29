@@ -17,3 +17,10 @@ SYNTHETIC (could not be obtained safely; shape from each CLI's source/docs/issue
 - codex/limit.txt: codex `usage_limit_reached` error body with resets_at (epoch s) / resets_in_seconds.
 - opencode/limit.txt: provider rate-limit error in the observed opencode error-event envelope.
 - agy/limit.txt, agy/auth.txt: observed agy JSON error envelope ({"status":"ERROR","error":...}) with invented message text.
+
+Model-rejection fixtures (Task 10b, captured 2026-11-30 on the reference machine, same prompt, read-only/plan modes; ids/paths scrubbed):
+- REAL claude/model.json + claude/model.stderr.txt: `claude -p … --model claude-nonexistent-9 --output-format json` (exit 1; result "There's an issue with the selected model …", api_error_type not_found_error, 404; stderr `[claude-code:unrecognized_model]`).
+- REAL codex/model.jsonl: `codex exec --json -m gpt-6.1-sol …` on this ChatGPT account (exit 1; 400 invalid_request_error "The 'gpt-6.1-sol' model is not supported when using Codex with a ChatGPT account.", code model_not_found). Note the non-fatal item error "Model metadata for `gpt-6.1-sol` not found" is an item, not an error event.
+- REAL opencode/model.jsonl: `opencode run -m deepseek/deepseek-nonexistent-9 …` (exit 1; error type provider.no-route, "Model unavailable: …").
+- REAL agy/model.json: `agy --print … --model gemini-nonexistent-9` (exit 1; "invalid model selection … is not recognized as a known model").
+- SYNTHETIC gemini/model.json: gemini headless cannot run on this account (IneligibleTierError). Envelope from the gemini-cli JsonFormatter error shape (as gemini/auth.txt); message is the Gemini API 404 text for an unknown model ("models/<id> is not found for API version v1beta, or is not supported for generateContent").

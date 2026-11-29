@@ -197,7 +197,7 @@ async function runAttempt({ pick, adapter, harnessPath, taskFile, cwd, config, e
   return {
     attempt: {
       modelKey: pick.modelKey, provider: pick.provider, harness: pick.harness, modelId: pick.modelId,
-      degraded: pick.degraded, outcome, timedOut, taskFile, startedAt, endedAt: now(), exitCode: res.code, usage: parsed.usage,
+      degraded: pick.degraded, outcome, timedOut, taskFile, startedAt, endedAt: now(), exitCode: res.code, usage: parsed.usage, detail: parsed.detail ?? null,
     },
     parsed,
     raw: `${res.stdout ?? ''}\n${res.stderr ?? ''}`,
@@ -220,7 +220,7 @@ export async function runTask({ projectDir, taskText, type, tier = 1, modelKey =
   const record = {
     runId, status: 'running', modelKey: null, provider: null, harness: null, degraded: false,
     attempts: [], worktree: null, worktreeBase: null, cwd: projectDir, outputFile: path.join(runDir, 'output.md'),
-    handoffFile: null, type: type ?? null, tier, writes, startedAt: now(), endedAt: null,
+    handoffFile: null, reroutes: 0, type: type ?? null, tier, writes, startedAt: now(), endedAt: null,
   };
   const save = () => writeJsonAtomic(path.join(runDir, 'meta.json'), record);
   const warn = (text) => appendLog(projectDir, { kind: 'warning', text: `Run ${runId}: ${text}` });
@@ -283,7 +283,8 @@ export async function runTask({ projectDir, taskText, type, tier = 1, modelKey =
       if (record.interrupted) { record.attempts.push(attempt); return record; }
       Object.assign(record, { modelKey: pick.modelKey, provider: pick.provider, harness: pick.harness, degraded: pick.degraded });
       record.attempts.push(attempt);
-      if (attempt.outcome !== 'auth') {
+      // auth and model rejections happen before any inference, so they use no quota.
+      if (attempt.outcome !== 'auth' && attempt.outcome !== 'model') {
         const u = parsed.usage ?? {};
         recordRun(pick.provider, { inputTokens: u.inputTokens ?? 0, outputTokens: u.outputTokens ?? 0, costUsd: u.costUsd ?? 0, requests: 1 }, { env, now: now() });
       }
@@ -297,6 +298,12 @@ export async function runTask({ projectDir, taskText, type, tier = 1, modelKey =
       if (attempt.outcome === 'auth') {
         badHarnesses.add(pick.harness);
         warn(`the ${pick.harness} CLI refused to authenticate for ${pick.modelKey}. Log in to ${pick.harness} (run it once interactively) or check its account, then retry. Rerouting without it.`);
+        continue;
+      }
+      if (attempt.outcome === 'model') {
+        // R20: excluded for this run only; no handoff, no exhaustion, not counted against max_reroutes.
+        excludeModels.push(pick.modelKey);
+        warn(`${pick.modelKey} is not available via ${pick.harness}: ${parsed.detail || 'model rejected'}; consider \`crossagent config deny ${pick.modelKey}\`.`);
         continue;
       }
       if (attempt.outcome !== 'limit' && attempt.outcome !== 'stopped') {
@@ -323,6 +330,7 @@ export async function runTask({ projectDir, taskText, type, tier = 1, modelKey =
         return record;
       }
       reroutes += 1;
+      record.reroutes = reroutes;
       appendLog(projectDir, { kind: 'reroute', text: `Run ${runId}: ${pick.modelKey} via ${pick.harness} ${attempt.outcome === 'limit' ? 'hit its limit' : attempt.timedOut ? `timed out after ${config.run_timeout_minutes} min` : 'was stopped at handoff_at'}; rerouting with handoff ${record.handoffFile} (reroute ${reroutes}/${config.max_reroutes}).` });
       taskFile = path.join(runDir, `task-${reroutes + 1}.md`);
       writeTask(taskFile, md, progressFile);

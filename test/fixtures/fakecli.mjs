@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Scriptable fake harness. Prints Claude-style `--output-format json` results so the
 // real claude adapter can parse them.
-// Options (argv overrides env): --mode|FAKE_MODE ok|limit|auth|slow, --progress|FAKE_PROGRESS=1,
+// Options (argv overrides env): --mode|FAKE_MODE ok|limit|auth|model|slow, --progress|FAKE_PROGRESS=1,
 // --log <file> (JSON lines: mode, model, cwd, task, start, end), --sleep <ms>, --write <file in cwd>.
 // The task file is read from the fixed prompt after -p ("Read the task in <file> and do it.");
 // the progress file path is read from the task footer ("Keep `<file>` current").
@@ -42,6 +42,10 @@ function finish() {
   }
   if (mode === 'auth') {
     console.log(JSON.stringify({ type: 'result', is_error: true, result: 'Not logged in · Please run /login', usage: {} }));
+    process.exit(1);
+  }
+  if (mode === 'model') {
+    console.log(JSON.stringify({ type: 'result', is_error: true, api_error_status: 404, api_error_type: 'not_found_error', result: `There's an issue with the selected model (${model}). It may not exist or you may not have access to it. Run --model to pick a different model.`, usage: {} }));
     process.exit(1);
   }
   if (writeName) fs.writeFileSync(path.join(process.cwd(), writeName), 'written by fake\n');

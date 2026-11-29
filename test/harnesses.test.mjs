@@ -212,3 +212,34 @@ for (const h of Object.keys(ADAPTERS)) {
     assert.match(r.text, /rate limit/);
   });
 }
+
+const MODEL_FILE = { claude: 'model.json', gemini: 'model.json', agy: 'model.json', codex: 'model.jsonl', opencode: 'model.jsonl' };
+for (const h of Object.keys(ADAPTERS)) {
+  test(`${h}: model-rejection fixture -> model`, () => {
+    const stderr = h === 'claude' ? fx('claude', 'model.stderr.txt') : '';
+    const r = ADAPTERS[h].parseResult({ stdout: fx(h, MODEL_FILE[h]), stderr, code: 1 });
+    assert.equal(r.ok, false);
+    assert.equal(r.failure, 'model');
+    assert.equal(r.resetsAt, null);
+    assert.ok(r.detail && r.detail.length <= 200, `detail: ${r.detail}`);
+  });
+
+  test(`${h}: model text on stderr -> model; auth fixture still auth`, () => {
+    assert.equal(ADAPTERS[h].parseResult({ stdout: '', stderr: fx(h, MODEL_FILE[h]), code: 1 }).failure, 'model');
+    assert.equal(ADAPTERS[h].parseResult({ stdout: fx(h, 'auth.txt'), stderr: '', code: 1 }).failure, 'auth');
+  });
+}
+
+test('classify: auth beats model, model beats limit', async () => {
+  const { classify } = await import('../skill/crossagent/lib/harnesses/common.mjs');
+  assert.equal(classify('401 Unauthorized; model not found'), 'auth');
+  assert.equal(classify('model_not_found (429 too many requests)'), 'model');
+  assert.equal(classify('ProviderModelNotFoundError: providerID=x modelID=y'), 'model');
+  assert.equal(classify('unknown model: foo'), 'model');
+  assert.equal(classify('invalid model foo'), 'model');
+});
+
+test('codex: model-rejection detail is the API message', () => {
+  const r = ADAPTERS.codex.parseResult({ stdout: fx('codex', 'model.jsonl'), stderr: '', code: 1 });
+  assert.match(r.detail, /gpt-6\.1-sol' model is not supported/);
+});

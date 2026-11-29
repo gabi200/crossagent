@@ -395,3 +395,33 @@ test('codex attempts sync Codex limits; a throwing sync only logs a warning', as
   assert.equal(bad.status, 'done');
   assert.match(logMd(s.dir), /could not read Codex rate limits: boom/);
 });
+
+test('model not available reroutes without handoff, exhaustion or reroute budget', async () => {
+  const s = setup({ config: { max_reroutes: 0 } });
+  const rec = await runTask({
+    projectDir: s.dir, taskText: 'Build it', type: 'coding',
+    deps: { env: s.env, routing: ROUTING, adapters: fakeAdapters(s.log, { 'a-id': 'model' }) },
+  });
+  assert.equal(rec.status, 'done');
+  assert.deepEqual(rec.attempts.map((a) => [a.modelKey, a.outcome]), [['a-model', 'model'], ['g-model', 'ok']]);
+  assert.equal(rec.handoffFile, null);
+  assert.equal(rec.reroutes, 0);
+  assert.equal(fs.existsSync(path.join(s.dir, '.crossagent', 'handoff')), false);
+  assert.equal(providerStatus('anthropic', loadConfig(s.dir, s.env), { env: s.env }).exhausted, false);
+  assert.doesNotMatch(readLog(s.log)[1].task, /# Handoff:/);
+  const log = logMd(s.dir);
+  assert.match(log, /a-model is not available via claude: [^\n]*selected model/);
+  assert.match(log, /crossagent config deny a-model/);
+  assert.doesNotMatch(log, / reroute\n/);
+});
+
+test('every model rejected fails with no handoff', async () => {
+  const s = setup();
+  const rec = await runTask({
+    projectDir: s.dir, taskText: 't', type: 'creative',
+    deps: { env: s.env, routing: ROUTING, adapters: fakeAdapters(s.log, { 'g-id': 'model', 'a-id': 'model' }) },
+  });
+  assert.equal(rec.status, 'failed');
+  assert.deepEqual(rec.attempts.map((a) => [a.modelKey, a.outcome]), [['g-model', 'model'], ['a-model', 'model']]);
+  assert.equal(rec.handoffFile, null);
+});

@@ -1,0 +1,8 @@
+{
+  "session_id": "00000000-0000-4000-8000-000000000008",
+  "error": {
+    "type": "ModelNotFoundError",
+    "message": "[API Error: models/gemini-nonexistent-9 is not found for API version v1beta, or is not supported for generateContent.]",
+    "code": 404
+  }
+}
