@@ -235,3 +235,31 @@ test('install exits 1 when a target is refused', async () => {
   const t = setup({ deps: { installSkills: () => [{ harness: 'claude', target: '/t', status: 'refused', message: 'foreign' }] } });
   assert.equal((await t.run('install')).code, 1);
 });
+
+test('R21: route --exclude-model is repeatable and skips those models', async () => {
+  const t = setup();
+  seed(t.cwd, ['claude'], { allowed_models: ['claude-opus-5.5', 'claude-sonnet-5.5', 'claude-haiku-5.5'] });
+  const r = await t.run('route', '--type', 'review', '--exclude-model', 'claude-opus-5.5');
+  assert.equal(r.code, 0);
+  assert.match(r.out, /^claude-sonnet-5\.5 via claude/m);
+  const two = await t.run('route', '--type', 'review', '--exclude-model', 'claude-opus-5.5', '--exclude-model', 'claude-sonnet-5.5', '--json');
+  assert.notEqual(JSON.parse(two.out).route?.modelKey, 'claude-sonnet-5.5');
+});
+
+test('R21: run --exclude-model reaches runTask and background args', async () => {
+  let got;
+  let bg;
+  const t = setup({ deps: {
+    runTask: async (o) => { got = o; return { runId: 'r1', status: 'done' }; },
+    spawnBackground: (o) => { bg = o; },
+  } });
+  fs.writeFileSync(path.join(t.cwd, 'task.md'), 'x');
+  assert.equal((await t.run('run', '--task', 'task.md', '--type', 'review', '--exclude-model', 'a', '--exclude-model', 'b')).code, 0);
+  assert.deepEqual(got.excludeModels, ['a', 'b']);
+  await t.run('run', '--task', 'task.md', '--type', 'coding');
+  assert.deepEqual(got.excludeModels, []);
+  assert.equal((await t.run('run', '--task', 'task.md', '--type', 'review', '--exclude-model', 'a', '--background')).code, 0);
+  const i = bg.args.indexOf('--exclude-model');
+  assert.ok(i > 0);
+  assert.equal(bg.args[i + 1], 'a');
+});

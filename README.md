@@ -24,7 +24,7 @@ The skill is `skill/crossagent/`: `SKILL.md` and `references/` hold the instruct
 | OpenAI | GPT models your ChatGPT plan offers | `codex` |
 | DeepSeek | DeepSeek 4.1 Flash, V4 Pro | `opencode` with a DeepSeek API key |
 
-Gemini CLI in headless mode refuses some Google plan tiers. In that case `agy` runs the Gemini models; the routing table prefers `agy` already. Models your plan does not offer are skipped automatically and logged; remove them with `config deny <key>`.
+Gemini CLI in headless mode refuses some Google plan tiers. In that case `agy` runs the Gemini models; the routing table prefers `agy` already. Models your plan does not offer are skipped automatically and logged; remove them with `config deny <key> --global`.
 
 Model choices and the evidence behind them: [skill/crossagent/references/models.md](skill/crossagent/references/models.md). The routing table is `skill/crossagent/routing.json`, editable.
 

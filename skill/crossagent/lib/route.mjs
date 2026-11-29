@@ -10,13 +10,20 @@ function eligible(key, { routing, config, status, installedHarnesses, tier, excl
   return { modelKey: key, provider: model.provider, harness, modelId: model.harnesses[harness], degraded: false };
 }
 
+// With excludeProvider (R24), a review from another provider beats a same-provider one at any tier:
+// (a) other provider at the tier, (b) other provider below it, (c) same provider, labelled degraded,
+// at the tier first and then below it.
 export function route({ type, tier = 1, excludeProvider = null, excludeModels = [], routing, config, status = {}, installedHarnesses = [] }) {
   const ctx = { routing, config, status, installedHarnesses, tier, excludeModels };
-  const hits = (routing.types[type] || []).map((k) => eligible(k, ctx)).filter(Boolean);
-  const first = excludeProvider ? hits.find((h) => h.provider !== excludeProvider) : hits[0];
-  if (first) return first;
-  if (excludeProvider && hits.length) return { ...hits[0], degraded: true };
-  return null;
+  const list = routing.types[type] || [];
+  const hits = (t) => list.map((k) => eligible(k, { ...ctx, tier: t })).filter(Boolean);
+  if (!excludeProvider) return hits(tier)[0] ?? null;
+  const atTier = hits(tier);
+  const any = hits(1);
+  const other = atTier.find((h) => h.provider !== excludeProvider) ?? any.find((h) => h.provider !== excludeProvider);
+  if (other) return other;
+  const same = atTier[0] ?? any[0];
+  return same ? { ...same, degraded: true } : null;
 }
 
 export function pickBrainstormSeats({ n = 4, routing, config, status = {}, installedHarnesses = [] }) {

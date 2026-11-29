@@ -82,4 +82,4 @@ Check the result with `node <skill dir>/bin/crossagent.mjs config get`.
 
 Values are parsed as JSON when possible, else kept as text. Without `--global` a value goes to the project's `.crossagent/config.json`, which overrides the global one.
 
-Later changes: `config allow <key>` and `config deny <key>` add or remove models. Use `deny` when the log says a model "is not available via" a CLI: the user's plan does not offer it.
+Later changes: `config allow <key> --global` and `config deny <key> --global` add or remove models. Use `deny` when the log says a model "is not available via" a CLI: the user's plan does not offer it.

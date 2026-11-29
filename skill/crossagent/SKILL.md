@@ -49,7 +49,7 @@ You are a model too. Work out your provider from your own model name: Claude is 
 2. **Define checkpoints up front.** A checkpoint is: the end of a plan phase, a finished feature, a finished document section, and the moment before anything irreversible (deleting data, publishing, pushing, migrating, sending). Write them into your plan.
 3. **Get your plan cross-checked.** Your own plan is authored work. Review it as in step 7 with your own provider as the author, before dispatching anything.
 4. **Label each task** with a type and a MINIMUM tier. Types: `simple`, `coding`, `reasoning`, `long_horizon`, `creative`, `review`, `brainstorm`. Tiers: 1 cheap/fast, 2 solid, 3 strongest. See [references/routing.md](references/routing.md) and [references/models.md](references/models.md).
-5. **Check usage** before each dispatch: `node <skill dir>/bin/crossagent.mjs usage`. If a provider shows WARN (80% by default), tell the user once per provider per session. HANDOFF means the router already skips that provider. You do not need to reroute by hand.
+5. **Check usage** before each dispatch: `node <skill dir>/bin/crossagent.mjs usage`. If a provider shows WARN (80% by default) or HANDOFF (95%), tell the user once per provider per session, at whichever you see first. HANDOFF means the router already skips that provider. You do not need to reroute by hand.
 6. **Dispatch** with `node <skill dir>/bin/crossagent.mjs run --task <file> --type <t> --tier <n>`. Add `--writes` if the task edits files. A writing run gets its own git worktree on branch `crossagent/<runId>`. Add `--background` for read-only runs you want in parallel. Details: [references/routing.md](references/routing.md).
 7. **At each checkpoint, cross-check.** Follow [references/crosscheck.md](references/crosscheck.md). The reviewer must come from a different provider than the author. Merge a writing run's worktree only after the review PASSes or you rule for the author.
 8. **Write your handoff** after EVERY dispatch and EVERY checkpoint. Follow [references/handoff.md](references/handoff.md).
@@ -65,7 +65,7 @@ You are a model too. Work out your provider from your own model name: Claude is 
 
 Limit errors, reroutes and refused DeepSeek spend are handled inside `run` and logged. You only see the final status.
 
-If the log says a model "is not available via" a CLI, the user's plan does not offer it. The CLI already skipped it. Suggest `node <skill dir>/bin/crossagent.mjs config deny <model key>` to the user so it stops being tried.
+If the log says a model "is not available via" a CLI, the user's plan does not offer it. The CLI already skipped it. Suggest `node <skill dir>/bin/crossagent.mjs config deny <model key> --global` to the user so it stops being tried.
 
 ## Disagreements
 

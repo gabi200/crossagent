@@ -118,3 +118,35 @@ test('real routing.json loads and every type entry references a defined model', 
   assert.deepEqual(real.types.brainstorm, ['claude-opus-5.5', 'gemini-4-neon', 'gpt-6.2-astra', 'gpt-6.2-sol', 'deepseek-4.1-flash', 'gpt-5.6-terra']);
   assert.equal(real.models['claude-opus-5.5'].harnesses.claude, 'claude-opus-5-5');
 });
+
+test('R24: excludeProvider prefers another provider below the tier over a degraded same-provider hit', () => {
+  const allowed = ['claude-sonnet-5.5', 'claude-opus-5.5', 'deepseek-4.1-flash', 'deepseek-v4-pro'];
+  const r = route({ ...base, type: 'review', tier: 3, excludeProvider: 'anthropic', config: cfg(allowed) });
+  assert.equal(r.modelKey, 'deepseek-v4-pro');
+  assert.equal(r.degraded, false);
+});
+
+test('R24: another provider at the tier still wins over one below it', () => {
+  const r = route({ ...base, type: 'review', tier: 3, excludeProvider: 'anthropic', config: cfg(['claude-opus-5.5', 'deepseek-v4-pro', 'gemini-4-carbon']) });
+  assert.equal(r.modelKey, 'gemini-4-carbon');
+  assert.equal(r.degraded, false);
+});
+
+test('R24: degraded same-provider only when no other provider is usable at any tier', () => {
+  const r = route({ ...base, type: 'review', tier: 3, excludeProvider: 'anthropic', config: cfg(['claude-sonnet-5.5', 'claude-opus-5.5']) });
+  assert.equal(r.modelKey, 'claude-opus-5.5');
+  assert.equal(r.degraded, true);
+  const low = route({ ...base, type: 'review', tier: 3, excludeProvider: 'anthropic', config: cfg(['claude-sonnet-5.5']) });
+  assert.equal(low.modelKey, 'claude-sonnet-5.5');
+  assert.equal(low.degraded, true);
+});
+
+test('R24: without excludeProvider the tier stays a hard floor', () => {
+  assert.equal(route({ ...base, type: 'review', tier: 3, config: cfg(['deepseek-v4-pro']) }), null);
+});
+
+test('R21: excludeModels keeps the author model out of a degraded review', () => {
+  const r = route({ ...base, type: 'review', tier: 3, excludeProvider: 'anthropic', excludeModels: ['claude-opus-5.5'], config: cfg(['claude-sonnet-5.5', 'claude-opus-5.5']) });
+  assert.equal(r.modelKey, 'claude-sonnet-5.5');
+  assert.equal(r.degraded, true);
+});

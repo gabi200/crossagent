@@ -41,7 +41,9 @@ node <skill dir>/bin/crossagent.mjs usage
 Each row is a provider: used percent, fidelity, reset time and marks.
 
 - `WARN`: at or above `warn_at` (80%). Tell the user once per provider per session, for example "Anthropic is at 84% of its 5-hour limit, resets 14:00". Then carry on.
-- `HANDOFF`: at or above `handoff_at` (95%). The router skips this provider and a running subagent on it is stopped and handed off. You do nothing.
+- `HANDOFF`: at or above `handoff_at` (95%). The router skips this provider and a running subagent on it is stopped and handed off. Reroute nothing by hand. If you have not yet told the user about this provider this session, tell them now.
+
+WARN and HANDOFF share one notice per provider per session: give it at whichever you see first.
 - `EXHAUSTED`: the provider hit a limit error. Skipped until its reset time.
 - `?` percent: no reading yet (fidelity `unknown`). The provider is still usable; only the limit-error backstop protects it.
 
@@ -60,7 +62,8 @@ Options:
 - `--writes`: the task edits files. In a git repo the run gets its own worktree at `.crossagent/worktrees/<runId>` on branch `crossagent/<runId>`. Outside git, writing runs wait for each other.
 - `--background`: return the run id at once and run detached. Use it for read-only runs (research, review, brainstorm) you want in parallel. Poll with `status <runId>`.
 - `--model <key>`: pin a model. If it is not eligible, the run logs a warning and routes by `--type` instead.
-- `--exclude-provider <p>`: never use this provider unless nothing else is left (then the run is marked degraded).
+- `--exclude-provider <p>`: use any other provider first, even below `--tier`; fall back to this provider only when no other is usable (then the run is marked degraded).
+- `--exclude-model <key>`: never use this model. Repeatable. Also works on `route`.
 
 Run writing tasks in the foreground or one at a time per area of code, so their worktrees do not conflict when merged.
 
@@ -82,7 +85,7 @@ Right after every dispatch, update your handoff ([handoff.md](handoff.md)).
 - Limit errors: the provider is marked exhausted, a handoff file is written, and the task is rerouted with it (up to `max_reroutes`).
 - Crossing `handoff_at` mid-run (exact fidelity only) or passing `run_timeout_minutes`: the run is stopped, a handoff file is written, and the task is rerouted with it.
 - DeepSeek budget: a run that could pass the budget is refused and rerouted.
-- A model the user's plan does not offer: skipped for this run and logged as "is not available via". Suggest `node <skill dir>/bin/crossagent.mjs config deny <key>` to the user.
+- A model the user's plan does not offer: skipped for this run and logged as "is not available via". Suggest `node <skill dir>/bin/crossagent.mjs config deny <key> --global` to the user.
 - A CLI that is not logged in: skipped and logged. Tell the user to log in to that CLI.
 
 ## Merging a writing run

@@ -425,3 +425,13 @@ test('every model rejected fails with no handoff', async () => {
   assert.deepEqual(rec.attempts.map((a) => [a.modelKey, a.outcome]), [['g-model', 'model'], ['a-model', 'model']]);
   assert.equal(rec.handoffFile, null);
 });
+
+test('R21: excludeModels passed in are never routed to', async () => {
+  const s = setup();
+  const rec = await runTask({
+    projectDir: s.dir, taskText: 'Review', type: 'coding', tier: 1, excludeModels: ['a-model'],
+    deps: { env: s.env, routing: ROUTING, adapters: fakeAdapters(s.log) },
+  });
+  assert.equal(rec.status, 'done');
+  assert.equal(rec.modelKey, 'g-model');
+});

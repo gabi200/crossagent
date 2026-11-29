@@ -20,16 +20,17 @@ export const SUBCOMMANDS = ['detect', 'config', 'route', 'brainstorm-seats', 'ru
 
 const BIN = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'bin', 'crossagent.mjs');
 const BOOLEAN = new Set(['json', 'writes', 'background', 'dry-run', 'global', 'help']);
-const REPEAT = new Set(['harness']);
+const REPEAT = new Set(['harness', 'exclude-model']);
 const BALANCE_TIMEOUT_MS = 5000;
 
 export const USAGE = `usage: crossagent <command> [options]   (add --json for machine output)
 
   detect                                    find installed agent CLIs
   config get [key] | set <key> <json> [--global] | allow <model...> | deny <model...>
-  route --type <t> [--tier n] [--exclude-provider p]
+  route --type <t> [--tier n] [--exclude-provider p] [--exclude-model key...]
   brainstorm-seats [--n 4]
-  run --task <file> --type <t> [--tier n] [--model key] [--exclude-provider p] [--writes] [--background]
+  run --task <file> --type <t> [--tier n] [--model key] [--exclude-provider p] [--exclude-model key...]
+      [--writes] [--background]
   status [runId]
   usage
   handoff write --from-json <file> | read
@@ -155,6 +156,7 @@ const HANDLERS = {
     const config = loadConfig(cwd, env);
     const r = route({
       type, tier: intFlag(flags.tier, 'tier', 1), excludeProvider: flags['exclude-provider'] ?? null,
+      excludeModels: flags['exclude-model'] ?? [],
       routing: d.loadRouting(), config, status: allStatus(config, { env }),
       installedHarnesses: readHarnesses(cwd).map((h) => h.name),
     });
@@ -184,13 +186,14 @@ const HANDLERS = {
       writeJsonAtomic(path.join(stateDir(cwd), 'runs', runId, 'meta.json'), { runId, status: 'running', startedAt: Date.now(), attempts: [] });
       const args = ['run', '--task', taskFile, '--run-id', runId, '--tier', String(tier)];
       for (const k of ['type', 'model', 'exclude-provider']) if (flags[k]) args.push(`--${k}`, flags[k]);
+      for (const k of flags['exclude-model'] ?? []) args.push('--exclude-model', k);
       if (flags.writes) args.push('--writes');
       d.spawnBackground({ args, cwd, env });
       return emit({ runId, background: true }, runId);
     }
     const rec = await d.runTask({
       projectDir: cwd, taskText, type: flags.type, tier, modelKey: flags.model ?? null,
-      excludeProvider: flags['exclude-provider'] ?? null, writes: !!flags.writes, runId: flags['run-id'] ?? null,
+      excludeProvider: flags['exclude-provider'] ?? null, excludeModels: flags['exclude-model'] ?? [], writes: !!flags.writes, runId: flags['run-id'] ?? null,
       deps: { env },
     });
     const lines = [rec.runId, `status: ${rec.status}`];

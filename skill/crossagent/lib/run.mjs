@@ -206,7 +206,7 @@ async function runAttempt({ pick, adapter, harnessPath, taskFile, cwd, config, e
 
 // ---- public API
 
-export async function runTask({ projectDir, taskText, type, tier = 1, modelKey = null, excludeProvider = null, writes = false, runId: givenRunId = null, deps = {} }) {
+export async function runTask({ projectDir, taskText, type, tier = 1, modelKey = null, excludeProvider = null, excludeModels: givenExcludes = [], writes = false, runId: givenRunId = null, deps = {} }) {
   const env = deps.env ?? process.env;
   const now = deps.now ?? Date.now;
   const spawnFn = deps.spawnHarness ?? spawnHarness;
@@ -249,7 +249,7 @@ export async function runTask({ projectDir, taskText, type, tier = 1, modelKey =
     writeTask(taskFile, taskText, progressFile);
     save();
 
-    const excludeModels = [];
+    const excludeModels = [...givenExcludes];
     const badHarnesses = new Set();
     let reroutes = 0;
     let pinnedWarned = false;

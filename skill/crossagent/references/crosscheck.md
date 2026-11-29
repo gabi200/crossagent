@@ -13,13 +13,13 @@ Your own plans are authored work. Cross-check them with your own provider as the
 
 ## 1. Pick the reviewer
 
-The author provider is the provider of the model that produced the work (the `provider` field of `node <skill dir>/bin/crossagent.mjs status <runId> --json`), or your own provider for your own plans.
+The author is the model that produced the work: `modelKey` and `provider` in `node <skill dir>/bin/crossagent.mjs status <runId> --json`, or your own model and provider for your own plans. Call route once:
 
 ```
-node <skill dir>/bin/crossagent.mjs route --type review --tier 3 --exclude-provider <author provider>
+node <skill dir>/bin/crossagent.mjs route --type review --tier 3 --exclude-provider <author provider> --exclude-model <author key>
 ```
 
-Use `--tier 2` if no tier 3 reviewer is available. If the output ends with `(degraded)`, no other provider has a usable model and the reviewer is a different model from the author's provider. See "Degraded review" below.
+The router prefers any other provider, at tier 3 first and then below it, over the author's provider. `(degraded)` at the end of the output means no other provider is usable at all: the reviewer is a different model from the author's provider. See "Degraded review" below. Exit 2 means there is no reviewer; tell the user the checkpoint could not be cross-checked.
 
 ## 2. Write the review task
 
@@ -55,7 +55,7 @@ Minor style preferences are not issues. Every issue must be concrete.
 ## 3. Run the review
 
 ```
-node <skill dir>/bin/crossagent.mjs run --task .crossagent/tasks/review-<name>.md --type review --tier 3 --model <reviewer key> --exclude-provider <author provider>
+node <skill dir>/bin/crossagent.mjs run --task .crossagent/tasks/review-<name>.md --type review --tier 3 --model <reviewer key> --exclude-provider <author provider> --exclude-model <author key>
 ```
 
 Reviews are read-only: never add `--writes`. Independent reviews may run in parallel with `--background`.
@@ -87,7 +87,7 @@ Your own plans follow the same rule. You are the author: your rebuttal is a revi
 
 ## Degraded review
 
-If `route` or `run` reports `(degraded)`, the reviewer is a different model from the author's own provider. Still run the review. Then:
+If `route` or `run` reports `(degraded)`, the reviewer is a different model from the author's own provider. `--exclude-model <author key>` guarantees it is never the author's own model. Still run the review. Then:
 
 ```
 node <skill dir>/bin/crossagent.mjs log --kind degraded-review --text "<checkpoint>: <reviewer key> reviewed <author key>, both <provider>; no other provider available."
@@ -95,4 +95,4 @@ node <skill dir>/bin/crossagent.mjs log --kind degraded-review --text "<checkpoi
 
 Tell the user once per session: "Reviews are degraded: no second provider is available, so <provider> models are reviewing each other." Do not repeat it for later degraded reviews in the same session.
 
-Never let the exact same model review its own work. If the degraded reviewer is the author's model, pin another allowed model from that provider with `--model <key>`. If no other model is left, tell the user the checkpoint could not be cross-checked and log `degraded-review` saying so.
+Never let a model review its own work: always pass `--exclude-model <author key>`. If route then exits 2, no reviewer is left: tell the user the checkpoint could not be cross-checked and log `degraded-review` saying so.
