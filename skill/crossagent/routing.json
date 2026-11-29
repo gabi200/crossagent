@@ -1,5 +1,5 @@
 {
-  "updated": "2026-11-29",
+  "updated": "2026-11-30",
   "models": {
     "claude-haiku-5.5": {
       "provider": "anthropic",
@@ -7,7 +7,7 @@
       "harnesses": {
         "claude": "claude-haiku-5-5"
       },
-      "evidence": "Cheap/fast Claude tier; spec §7"
+      "evidence": "AA v5 max 37; $0.10/$0.50, ~240 tok/s, fastest/cheapest in scope (artificialanalysis.ai, 2026-11-30)"
     },
     "claude-sonnet-5.5": {
       "provider": "anthropic",
@@ -15,7 +15,7 @@
       "harnesses": {
         "claude": "claude-sonnet-5-5"
       },
-      "evidence": "Default coding workhorse; spec §7"
+      "evidence": "AA v5 max 55 / high 41; Terminal-Bench 4.0 #2 61.8% (Snorkel, Sep 2026); $2/$10"
     },
     "claude-opus-5.5": {
       "provider": "anthropic",
@@ -23,46 +23,42 @@
       "harnesses": {
         "claude": "claude-opus-5-5"
       },
-      "evidence": "Strongest Claude; spec §7"
+      "evidence": "AA v5 max 59; Terminal-Bench 4.0 #1 64.8%, TB 2.1 #1 87.6% (vals.ai 2026-10-01); $4/$20, costly at max"
     },
     "gemini-4-hydrogen": {
       "provider": "google",
-      "tier": 1,
+      "tier": 2,
       "harnesses": {
-        "gemini": "gemini-4-hydrogen",
-        "agy": "gemini-4-hydrogen"
+        "agy": "gemini-4-hydrogen-high",
+        "gemini": "gemini-4-hydrogen"
       },
-      "evidence": "Fastest/cheapest Gemini 4 (AA index 54, secondary sources; bito.ai comparison)",
-      "id_unverified": true
+      "evidence": "Tier raised 1->2: AA v5 high 51 (> Sonnet 5.5 high 41), $1.50/$7.50, ~175 tok/s (artificialanalysis.ai, released 2026-11-12). agy id verified via `agy models`; gemini CLI id unverified (headless refused)"
     },
     "gemini-4-neon": {
       "provider": "google",
       "tier": 3,
       "harnesses": {
-        "gemini": "gemini-4-neon",
-        "agy": "gemini-4-neon"
+        "agy": "gemini-4-neon-high",
+        "gemini": "gemini-4-neon"
       },
-      "evidence": "Best-scoring all-rounder (AA index 61; bito.ai comparison)",
-      "id_unverified": true
+      "evidence": "AA v5 xhigh 61 / high 60, Google's top; AA Coding Agent Index 59 (> Carbon 55, Opus 58) at ~17% less cost than Carbon (AA, 2026-11-18). agy id verified; gemini CLI id unverified"
     },
     "gemini-4-carbon": {
       "provider": "google",
       "tier": 3,
       "harnesses": {
-        "gemini": "gemini-4-carbon",
-        "agy": "gemini-4-carbon"
+        "agy": "gemini-4-carbon-high",
+        "gemini": "gemini-4-carbon"
       },
-      "evidence": "Strongest on long-horizon multi-step, very slow (AA index 60; bito.ai comparison)",
-      "id_unverified": true
+      "evidence": "AA v5 high 60; very slow (~54 tok/s, ~36 min/AA task); leads Terminal-Bench-Science 65%; Neon now matches it cheaper (AA, 2026-11-18). agy id verified; gemini CLI id unverified"
     },
     "deepseek-4.1-flash": {
       "provider": "deepseek",
-      "tier": 1,
+      "tier": 2,
       "harnesses": {
-        "opencode": "deepseek/deepseek-4.1-flash"
+        "opencode": "deepseek/deepseek-flash"
       },
-      "evidence": "Cheap/fast; no trustworthy benchmarks found",
-      "id_unverified": true
+      "evidence": "Tier raised 1->2 on self-reported TB 2.1 90.6 / DeepSWE 74.2 (DeepSeek, 2026-09-10); independent AA v5 only 32 (1017 snapshot), so placed after stronger models. ~$0.30/$1.20. `deepseek-flash` is DeepSeek's V4.1-Flash API id (api-docs.deepseek.com/news/news260910); verified in `opencode models`"
     },
     "deepseek-v4-pro": {
       "provider": "deepseek",
@@ -70,39 +66,57 @@
       "harnesses": {
         "opencode": "deepseek/deepseek-v4-pro"
       },
-      "evidence": "Strong agentic/coding numbers (self-reported) at very low cost",
-      "id_unverified": true
+      "evidence": "Retired: since 2026-09-14 DeepSeek serves deepseek-v4-pro with V4.1-Flash until V4.1-Pro (api-docs.deepseek.com/news/news260910). Real V4 Pro AA v5 max 23. Removed from all type lists; kept only for pinning"
     },
-    "gpt-codex": {
+    "gpt-6.2-sol": {
       "provider": "openai",
       "tier": 3,
       "harnesses": {
-        "codex": "gpt-codex"
+        "codex": "gpt-6.2-sol"
       },
-      "evidence": "Placeholder key; real GPT keys set from detect output in Task 10",
+      "evidence": "Strongest GPT in Codex: AA v5 max 57 / medium 52, $2/$10, ~$1/AA task (released 2026-11-17). Plus/Pro/Business/Enterprise/Edu only (learn.chatgpt.com/docs/models); not in reference account's Codex catalog",
       "id_unverified": true
+    },
+    "gpt-5.6-terra": {
+      "provider": "openai",
+      "tier": 2,
+      "harnesses": {
+        "codex": "gpt-5.6-terra"
+      },
+      "evidence": "Legacy balanced agentic-coding model, deprecated (AA v5 max 32, $2/$12). Verified in `codex debug models` and Task 4 run; GPT fallback for plans without Sol"
+    },
+    "gpt-6-luna": {
+      "provider": "openai",
+      "tier": 1,
+      "harnesses": {
+        "codex": "gpt-6-luna"
+      },
+      "evidence": "Fast/cheap GPT (AA v5 max 28, $0.10/$0.50); Codex model for Free/Go plans (learn.chatgpt.com/docs/models). Verified in `codex debug models` and Task 4 run"
     }
   },
   "types": {
     "simple": [
       "deepseek-4.1-flash",
       "claude-haiku-5.5",
-      "gemini-4-hydrogen"
+      "gemini-4-hydrogen",
+      "gpt-6-luna"
     ],
     "coding": [
       "claude-sonnet-5.5",
-      "deepseek-v4-pro",
-      "gemini-4-neon"
+      "deepseek-4.1-flash",
+      "gemini-4-neon",
+      "gpt-6.2-sol"
     ],
     "reasoning": [
       "claude-opus-5.5",
       "gemini-4-neon",
-      "deepseek-v4-pro"
+      "gpt-6.2-sol",
+      "deepseek-4.1-flash"
     ],
     "long_horizon": [
+      "gemini-4-neon",
       "gemini-4-carbon",
-      "claude-opus-5.5",
-      "gemini-4-neon"
+      "claude-opus-5.5"
     ],
     "creative": [
       "gemini-4-neon",
@@ -112,16 +126,18 @@
     "review": [
       "claude-opus-5.5",
       "gemini-4-neon",
-      "gpt-codex",
-      "deepseek-v4-pro",
+      "gpt-6.2-sol",
+      "deepseek-4.1-flash",
       "claude-sonnet-5.5",
-      "gemini-4-carbon"
+      "gemini-4-carbon",
+      "gpt-5.6-terra"
     ],
     "brainstorm": [
       "claude-opus-5.5",
       "gemini-4-neon",
-      "gpt-codex",
-      "deepseek-v4-pro"
+      "gpt-6.2-sol",
+      "deepseek-4.1-flash",
+      "gpt-5.6-terra"
     ]
   }
 }
