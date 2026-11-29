@@ -122,7 +122,7 @@ async function acquireWriteLock(projectDir, { timeoutMs, retryMs }) {
 
 // ---- helpers
 
-function makeRunId(ms) {
+export function makeRunId(ms) {
   const d = new Date(ms);
   const p = (n) => String(n).padStart(2, '0');
   return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}-${crypto.randomBytes(2).toString('hex')}`;
@@ -206,7 +206,7 @@ async function runAttempt({ pick, adapter, harnessPath, taskFile, cwd, config, e
 
 // ---- public API
 
-export async function runTask({ projectDir, taskText, type, tier = 1, modelKey = null, excludeProvider = null, writes = false, deps = {} }) {
+export async function runTask({ projectDir, taskText, type, tier = 1, modelKey = null, excludeProvider = null, writes = false, runId: givenRunId = null, deps = {} }) {
   const env = deps.env ?? process.env;
   const now = deps.now ?? Date.now;
   const spawnFn = deps.spawnHarness ?? spawnHarness;
@@ -215,7 +215,7 @@ export async function runTask({ projectDir, taskText, type, tier = 1, modelKey =
   const config = loadConfig(projectDir, env);
   const harnesses = readHarnesses(projectDir);
 
-  const runId = makeRunId(now());
+  const runId = givenRunId ?? makeRunId(now());
   const runDir = path.join(stateDir(projectDir), 'runs', runId);
   const record = {
     runId, status: 'running', modelKey: null, provider: null, harness: null, degraded: false,
