@@ -1,0 +1,1 @@
+{"conversation_id":"","status":"ERROR","response":"","error":"RESOURCE_EXHAUSTED: You have exhausted your capacity on this model. Your quota will reset after 1h30m0s."}

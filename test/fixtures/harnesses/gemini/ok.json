@@ -1,0 +1,12 @@
+{
+  "session_id": "00000000-0000-4000-8000-000000000001",
+  "response": "OK",
+  "stats": {
+    "models": {
+      "gemini-4-hydrogen": {
+        "api": { "totalRequests": 1, "totalErrors": 0, "totalLatencyMs": 1800 },
+        "tokens": { "input": 8200, "prompt": 8200, "candidates": 3, "total": 8215, "cached": 0, "thoughts": 12, "tool": 0 }
+      }
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{"type":"thread.started","thread_id":"01a22936-a5a9-74d2-8137-108c3ab4be2e"}
+{"type":"item.completed","item":{"id":"item_0","type":"error","message":"Codex is ignoring 1 unrecognized configuration setting. Check for typos or deprecated settings.\n  user (C:\\Users\\user\\.codex\\config.toml): `mcp_servers.context7.type` is ignored."}}
+{"type":"item.completed","item":{"id":"item_1","type":"error","message":"Codex is ignoring 1 unrecognized configuration setting. Check for typos or deprecated settings.\n  user (C:\\Users\\user\\.codex\\config.toml): `mcp_servers.context7.type` is ignored."}}
+{"type":"turn.started"}
+{"type":"item.completed","item":{"id":"item_2","type":"agent_message","text":"OK"}}
+{"type":"turn.completed","usage":{"input_tokens":17975,"cached_input_tokens":11392,"cache_write_input_tokens":0,"output_tokens":5,"reasoning_output_tokens":0}}

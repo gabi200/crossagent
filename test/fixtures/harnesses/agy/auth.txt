@@ -1,0 +1,1 @@
+{"conversation_id":"","status":"ERROR","response":"","error":"authentication required: you are not logged in. Run `agy` and sign in to continue (UNAUTHENTICATED)"}
