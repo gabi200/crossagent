@@ -64,16 +64,23 @@ Notes on the evidence:
 - We removed it from every `types` list, where V4.1 Flash takes its place. Calling it only reaches Flash under another name.
 - Sources: api-docs.deepseek.com/news/news260910; artificialanalysis.ai/models/deepseek-v4-pro.
 
-## GPT-6.2 Sol (openai, tier 3, strongest GPT)
-- Codex id `gpt-6.2-sol` (listed in OpenAI's Codex models docs; **not** in this account's Codex catalog, so `id_unverified`). OpenAI names Sol as the Codex model for Plus, Pro, Business, Enterprise and Edu. Released 2026-11-17. It supersedes GPT-6.1 Sol (`gpt-6.1-sol`, AA max 55, now deprecated), which this account rejects.
-- AA: max 57, xhigh 56, high 55, medium 52 (Codex default effort), low 41. $2/$10, about 60 tok/s, $1.01 per AA task at max. It scores close to Opus for about a tenth of the cost.
-- Users without it should leave it out of `allowed_models`. The review and brainstorm lists then fall back to `gpt-5.6-terra`.
-- Sources: learn.chatgpt.com/docs/models (Codex models); artificialanalysis.ai/models/gpt-6-2-sol and /gpt-6-1-sol.
+## GPT-6.2 Astra (openai, tier 3, strongest GPT)
+- Codex id `gpt-6.2-astra`. OpenAI's Codex models docs list it for the Codex app and CLI under "supported plans and clients" and do not name plans. It is **not** in this account's Codex catalog, so it is marked `id_unverified`. Released 2026-11-17.
+- AA: max 62, xhigh 62, high 60, medium 57 (Codex default effort), low 46. That puts it at the top of AA v5, level with or above Neon and Opus.
+- Cost: $8/$40 per 1M, about 40 tok/s, about $4.00 per AA task. That is about 4x Sol per task, so it goes only in lists where strength matters most (reasoning, review, brainstorm).
+- Sources: artificialanalysis.ai/models/gpt-6-2-astra; learn.chatgpt.com/docs/models.
+
+## GPT-6.2 Sol (openai, tier 3, best GPT on cost)
+- Codex id `gpt-6.2-sol`. The same docs page lists it with the same unnamed "supported plans and clients" wording. The Plus, Pro, Business, Enterprise and Edu note on that page is about `gpt-6.1-sol`. Sol is **not** in this account's catalog, so it is marked `id_unverified`. Released 2026-11-17. It supersedes GPT-6.1 Sol (AA max 55, now deprecated), which this account rejects.
+- AA: max 57, xhigh 56, high 55, medium 52, low 41. $2/$10, about 60 tok/s, $1.01 per AA task at max. That is close to Opus for about a tenth of the cost.
+- Because of the price, Sol is the first GPT in coding, and second after Astra in reasoning, review and brainstorm.
+- Users who lack Astra or Sol should leave them out of `allowed_models`. Every list that has them ends with `gpt-5.6-terra` as the runnable GPT fallback.
+- Sources: learn.chatgpt.com/docs/models; artificialanalysis.ai/models/gpt-6-2-sol and /gpt-6-1-sol.
 
 ## GPT-5.6 Terra (openai, tier 2): legacy
 - Codex id `gpt-5.6-terra` (verified: listed by `codex debug models` on this account, and accepted in Task 4). OpenAI describes it as a "legacy balanced model for agentic coding". Released 2026-07-09. AA marks it deprecated and points to GPT-6.1 Terra, which this account's catalog does not offer.
 - AA: max 32. $2/$12, about 90-100 tok/s.
-- It is the strongest GPT this account can use, so it is the GPT fallback in the review and brainstorm lists.
+- It is the strongest GPT this account can use, so it is the GPT fallback at the end of the coding, reasoning, review and brainstorm lists.
 - Source: artificialanalysis.ai/models/gpt-5-6-terra.
 
 ## GPT-6 Luna (openai, tier 1)
@@ -85,7 +92,8 @@ Notes on the evidence:
 ## Which GPT ids work on which plan
 | Id | Plans (OpenAI docs) | Reference account |
 |---|---|---|
-| `gpt-6.2-sol`, `gpt-6.1-sol` | Plus, Pro, Business, Enterprise, Edu | rejected / not in catalog |
+| `gpt-6.2-astra`, `gpt-6.2-sol` | "supported plans and clients" (plans not named) | not in catalog |
+| `gpt-6.1-sol` | Plus, Pro, Business, Enterprise, Edu (as the GPT-5.5 replacement) | rejected |
 | `gpt-6.1-terra` | not stated (needs Codex CLI 0.159+) | not in catalog |
 | `gpt-6-luna` | Free, Go (Enterprise/Edu once an admin enables it) | works |
 | `gpt-5.6-terra`, `gpt-5.6-luna` | legacy | work |
@@ -94,11 +102,11 @@ Notes on the evidence:
 | Type | Order | Why |
 |---|---|---|
 | simple | DS 4.1 Flash, Haiku 5.5, Hydrogen, GPT-6 Luna | Spec order kept: cheapest and fastest first (DeepSeek and Haiku are the cheapest per token). Luna added as the cheap OpenAI option. |
-| coding | Sonnet 5.5, DS 4.1 Flash, Neon, GPT-6.2 Sol | Sonnet is #2 on Terminal-Bench 4.0 at half Opus's price. DeepSeek stays second as cheap capacity, based on its self-reported coding numbers. It replaces V4 Pro, which is now served by Flash. Neon has the top AA Coding Agent Index (59), so it comes next. Sol is added as the GPT option. |
-| reasoning | Opus 5.5, Neon, GPT-6.2 Sol, DS 4.1 Flash | **Changed:** DeepSeek moved from 3rd to 4th. Even DeepSeek's own launch says Flash trails on hard reasoning, and AA scores it 32 against Sol's 57 (AA v5). |
+| coding | Sonnet 5.5, DS 4.1 Flash, Neon, GPT-6.2 Sol, GPT-5.6 Terra | Sonnet is #2 on Terminal-Bench 4.0 at half Opus's price. DeepSeek stays second as cheap capacity, based on its self-reported coding numbers. It replaces V4 Pro, which is now served by Flash. Neon has the top AA Coding Agent Index (59). Sol is the GPT option: Astra is left out because it costs about 4x Sol per task. Terra is the GPT fallback this account can run. |
+| reasoning | Opus 5.5, Neon, GPT-6.2 Astra, GPT-6.2 Sol, DS 4.1 Flash, GPT-5.6 Terra | **Changed:** Astra added because it has the top AA score (62). DeepSeek moved behind both 6.2 models. Even DeepSeek's own launch says Flash trails on hard reasoning, and AA scores it 32. Terra goes last as the runnable GPT fallback. |
 | long_horizon | Neon, Carbon, Opus 5.5 | **Changed:** Neon moved first. AA (2026-11-18) has Neon at or above Carbon on the index, the coding-agent index and the MKA long-horizon climb, at about 17% lower cost and about 40% less time. Carbon stays second for very deep multi-step work. |
 | creative | Neon, Opus 5.5, Hydrogen | Spec order kept. Neon leads AA-Briefcase presentation quality. |
-| review | Opus 5.5, Neon, GPT-6.2 Sol, DS 4.1 Flash, Sonnet 5.5, Carbon, GPT-5.6 Terra | Spec order: the top model from each of three providers, then DeepSeek. Sol is the strongest GPT, and Terra is the GPT fallback for plans without Sol. |
-| brainstorm | Opus 5.5, Neon, GPT-6.2 Sol, DS 4.1 Flash, GPT-5.6 Terra | One strong seat per provider. Terra fills the OpenAI seat when Sol is not allowed. |
+| review | Opus 5.5, Neon, GPT-6.2 Astra, GPT-6.2 Sol, DS 4.1 Flash, Sonnet 5.5, Carbon, GPT-5.6 Terra | Spec order: the top model from each of three providers, then DeepSeek. Astra is the strongest GPT. Sol is the cheaper GPT option, and Terra is the fallback for plans without 6.2 models. |
+| brainstorm | Opus 5.5, Neon, GPT-6.2 Astra, GPT-6.2 Sol, DS 4.1 Flash, GPT-5.6 Terra | One strong seat per provider. Sol, then Terra, fill the OpenAI seat when Astra is not allowed. |
 
 Harness order for Gemini is `agy` before `gemini` (ruling R19: `gemini` headless refuses this account's tier). The agy effort suffix is `-high` for all three Gemini models. That is the top level for Carbon and Hydrogen in agy. For Neon, xhigh adds 1 AA point for much more time.

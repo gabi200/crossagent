@@ -68,13 +68,22 @@
       },
       "evidence": "Retired: since 2026-09-14 DeepSeek serves deepseek-v4-pro with V4.1-Flash until V4.1-Pro (api-docs.deepseek.com/news/news260910). Real V4 Pro AA v5 max 23. Removed from all type lists; kept only for pinning"
     },
+    "gpt-6.2-astra": {
+      "provider": "openai",
+      "tier": 3,
+      "harnesses": {
+        "codex": "gpt-6.2-astra"
+      },
+      "evidence": "Strongest GPT in Codex: AA v5 max 62 / high 60 / medium 57 (released 2026-11-17, artificialanalysis.ai); $8/$40, ~$4.00/AA task, ~40 tok/s. Listed for Codex app/CLI on learn.chatgpt.com/docs/models (plans: \"supported plans and clients\", not specified); not in reference account's Codex catalog",
+      "id_unverified": true
+    },
     "gpt-6.2-sol": {
       "provider": "openai",
       "tier": 3,
       "harnesses": {
         "codex": "gpt-6.2-sol"
       },
-      "evidence": "Strongest GPT in Codex: AA v5 max 57 / medium 52, $2/$10, ~$1/AA task (released 2026-11-17). Plus/Pro/Business/Enterprise/Edu only (learn.chatgpt.com/docs/models); not in reference account's Codex catalog",
+      "evidence": "GPT-6.2 Sol: AA v5 max 57 / medium 52, $2/$10, ~$1/AA task (released 2026-11-17); ~1/4 of Astra's cost per task, so first GPT in cost-sensitive lists. Listed for Codex app/CLI on learn.chatgpt.com/docs/models (plans not specified; the Plus/Pro/Business/Enterprise/Edu note there is for gpt-6.1-sol); not in reference account's Codex catalog",
       "id_unverified": true
     },
     "gpt-5.6-terra": {
@@ -105,13 +114,16 @@
       "claude-sonnet-5.5",
       "deepseek-4.1-flash",
       "gemini-4-neon",
-      "gpt-6.2-sol"
+      "gpt-6.2-sol",
+      "gpt-5.6-terra"
     ],
     "reasoning": [
       "claude-opus-5.5",
       "gemini-4-neon",
+      "gpt-6.2-astra",
       "gpt-6.2-sol",
-      "deepseek-4.1-flash"
+      "deepseek-4.1-flash",
+      "gpt-5.6-terra"
     ],
     "long_horizon": [
       "gemini-4-neon",
@@ -126,6 +138,7 @@
     "review": [
       "claude-opus-5.5",
       "gemini-4-neon",
+      "gpt-6.2-astra",
       "gpt-6.2-sol",
       "deepseek-4.1-flash",
       "claude-sonnet-5.5",
@@ -135,6 +148,7 @@
     "brainstorm": [
       "claude-opus-5.5",
       "gemini-4-neon",
+      "gpt-6.2-astra",
       "gpt-6.2-sol",
       "deepseek-4.1-flash",
       "gpt-5.6-terra"

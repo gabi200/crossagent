@@ -114,7 +114,7 @@ test('real routing.json loads and every type entry references a defined model', 
     assert.ok(Array.isArray(real.types[t]) && real.types[t].length, t);
     for (const k of real.types[t]) assert.ok(real.models[k], `${t}: ${k}`);
   }
-  assert.deepEqual(real.types.review, ['claude-opus-5.5', 'gemini-4-neon', 'gpt-6.2-sol', 'deepseek-4.1-flash', 'claude-sonnet-5.5', 'gemini-4-carbon', 'gpt-5.6-terra']);
-  assert.deepEqual(real.types.brainstorm, ['claude-opus-5.5', 'gemini-4-neon', 'gpt-6.2-sol', 'deepseek-4.1-flash', 'gpt-5.6-terra']);
+  assert.deepEqual(real.types.review, ['claude-opus-5.5', 'gemini-4-neon', 'gpt-6.2-astra', 'gpt-6.2-sol', 'deepseek-4.1-flash', 'claude-sonnet-5.5', 'gemini-4-carbon', 'gpt-5.6-terra']);
+  assert.deepEqual(real.types.brainstorm, ['claude-opus-5.5', 'gemini-4-neon', 'gpt-6.2-astra', 'gpt-6.2-sol', 'deepseek-4.1-flash', 'gpt-5.6-terra']);
   assert.equal(real.models['claude-opus-5.5'].harnesses.claude, 'claude-opus-5-5');
 });
