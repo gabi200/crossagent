@@ -1,7 +1,8 @@
-export async function fetchDeepseekBalance({ apiKey = process.env.DEEPSEEK_API_KEY, fetch: fetchFn = globalThis.fetch } = {}) {
+export async function fetchDeepseekBalance({ apiKey = process.env.DEEPSEEK_API_KEY, fetch: fetchFn = globalThis.fetch, timeoutMs = 5000, signal = AbortSignal.timeout(timeoutMs) } = {}) {
   if (!apiKey) return null;
   try {
     const res = await fetchFn('https://api.deepseek.com/user/balance', {
+      signal,
       headers: { Authorization: `Bearer ${apiKey}`, Accept: 'application/json' },
     });
     if (!res.ok) return null;

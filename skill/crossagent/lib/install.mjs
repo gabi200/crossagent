@@ -42,7 +42,7 @@ function isOurs(dir) {
   }
 }
 
-export function installSkills({ home = os.homedir(), srcDir = SKILL_ROOT, harnesses = HARNESS_NAMES, dryRun = false } = {}) {
+export function installSkills({ home = os.homedir(), srcDir = SKILL_ROOT, harnesses = HARNESS_NAMES, dryRun = false, copy = fs.cpSync } = {}) {
   const targets = installTargets(home);
   for (const h of harnesses) if (!targets[h]) throw new Error(`unknown harness "${h}" (expected one of ${HARNESS_NAMES.join(', ')})`);
   const seen = new Map();
@@ -59,10 +59,28 @@ export function installSkills({ home = os.homedir(), srcDir = SKILL_ROOT, harnes
       continue;
     }
     if (dryRun) { res.status = 'dry-run'; continue; }
-    if (exists) fs.rmSync(target, { recursive: true, force: true });
-    fs.mkdirSync(path.dirname(target), { recursive: true });
-    fs.cpSync(srcDir, target, { recursive: true });
-    res.status = exists ? 'updated' : 'installed';
+    // Running from an installed copy: the source is the target, nothing to do (and removing it would delete the source).
+    if (path.resolve(srcDir) === path.resolve(target)) { res.status = 'current'; continue; }
+    // Copy beside the target first and swap afterwards, so a failed copy never costs the user the old install.
+    const tmp = `${target}.tmp-${process.pid}`;
+    const old = `${target}.old-${process.pid}`;
+    try {
+      fs.mkdirSync(path.dirname(target), { recursive: true });
+      fs.rmSync(tmp, { recursive: true, force: true });
+      copy(srcDir, tmp, { recursive: true });
+      if (exists) fs.renameSync(target, old);
+      try {
+        fs.renameSync(tmp, target);
+      } catch (e) {
+        if (exists) fs.renameSync(old, target);
+        throw e;
+      }
+      if (exists) fs.rmSync(old, { recursive: true, force: true });
+      res.status = exists ? 'updated' : 'installed';
+    } catch (e) {
+      fs.rmSync(tmp, { recursive: true, force: true });
+      Object.assign(res, { status: 'failed', message: `could not install to ${target}: ${e.message}` });
+    }
   }
   return out;
 }

@@ -99,3 +99,10 @@ test('deepseek balance parses response', async () => {
   assert.equal(await fetchDeepseekBalance({ apiKey: 'k', fetch: async () => ({ ok: false, status: 401 }) }), null);
   assert.equal(await fetchDeepseekBalance({ apiKey: 'k', fetch: async () => { throw new Error('net'); } }), null);
 });
+
+test('deepseek balance aborts a hung request within the timeout', async () => {
+  const hang = (url, { signal }) => new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason)));
+  const t0 = Date.now();
+  assert.equal(await fetchDeepseekBalance({ apiKey: 'k', fetch: hang, timeoutMs: 50 }), null);
+  assert.ok(Date.now() - t0 < 1000);
+});

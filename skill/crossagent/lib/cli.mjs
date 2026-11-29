@@ -71,15 +71,6 @@ function defaultSpawnBackground({ args, cwd, env }) {
   spawn(process.execPath, [BIN, ...args], { cwd, env, detached: true, stdio: 'ignore', windowsHide: true }).unref();
 }
 
-async function withTimeout(p, ms) {
-  let t;
-  try {
-    return await Promise.race([p, new Promise((r) => { t = setTimeout(() => r(null), ms); })]);
-  } finally {
-    clearTimeout(t);
-  }
-}
-
 const fmtReset = (ms) => (ms ? new Date(ms).toISOString().slice(0, 16).replace('T', ' ') : '-');
 
 export async function main(argv, { stdout = process.stdout, stderr = process.stderr, cwd = process.cwd(), env = process.env, deps = {} } = {}) {
@@ -230,7 +221,7 @@ const HANDLERS = {
     const providers = allStatus(config, { env });
     let deepseekBalance = null;
     if (env.DEEPSEEK_API_KEY) {
-      deepseekBalance = await withTimeout(Promise.resolve(d.fetchDeepseekBalance({ apiKey: env.DEEPSEEK_API_KEY })).catch(() => null), BALANCE_TIMEOUT_MS);
+      deepseekBalance = await Promise.resolve(d.fetchDeepseekBalance({ apiKey: env.DEEPSEEK_API_KEY, timeoutMs: BALANCE_TIMEOUT_MS })).catch(() => null);
     }
     const rows = Object.entries(providers).map(([name, s]) => {
       const marks = [];
@@ -275,7 +266,7 @@ const HANDLERS = {
     const harnesses = flags.harness ?? (readHarnesses(cwd).map((h) => h.name).filter((n) => HARNESS_NAMES.includes(n)));
     const results = d.installSkills({ home: d.home, harnesses: harnesses.length ? harnesses : undefined, dryRun: !!flags['dry-run'] });
     emit({ results }, results.map((r) => `${r.harness}${r.harnesses?.length > 1 ? ` (+${r.harnesses.slice(1).join(', ')})` : ''}: ${r.status} ${r.target}${r.message ? `\n  ${r.message}` : ''}`).join('\n'));
-    return results.some((r) => r.status === 'refused') ? 1 : 0;
+    return results.some((r) => r.status === 'refused' || r.status === 'failed') ? 1 : 0;
   },
 
   async 'install-statusline'({ env, emit, d }) {

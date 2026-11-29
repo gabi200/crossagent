@@ -108,3 +108,24 @@ test('install-statusline refuses unparseable settings', () => {
   assert.throws(() => installStatusline({ home, env: {}, forwardPath: '/x/f.mjs' }), /settings\.json/);
   assert.equal(fs.readFileSync(settings, 'utf8'), '{not json');
 });
+
+test('source equal to target is skipped and survives', () => {
+  const home = tmp('ca-self-');
+  const t = installTargets(home).claude;
+  fs.mkdirSync(t, { recursive: true });
+  fs.writeFileSync(path.join(t, 'SKILL.md'), '---\nname: crossagent\n---\n');
+  const r = installSkills({ home, srcDir: t, harnesses: ['claude'] });
+  assert.equal(r[0].status, 'current');
+  assert.ok(fs.existsSync(path.join(t, 'SKILL.md')));
+});
+
+test('a failed copy leaves the previous install intact and no temp folder', () => {
+  const { src, home } = fixture();
+  installSkills({ home, srcDir: src, harnesses: ['claude'] });
+  const t = installTargets(home).claude;
+  const r = installSkills({ home, srcDir: src, harnesses: ['claude'], copy: (from, to) => { fs.mkdirSync(to); fs.writeFileSync(path.join(to, 'partial'), '1'); throw new Error('disk full'); } });
+  assert.equal(r[0].status, 'failed');
+  assert.match(r[0].message, /disk full/);
+  assert.ok(fs.existsSync(path.join(t, 'SKILL.md')));
+  assert.deepEqual(fs.readdirSync(path.dirname(t)), ['crossagent']);
+});
