@@ -13,9 +13,9 @@ export function buildCommand({ modelId, taskFile, permissions }) {
 
 export function parseResult({ stdout, stderr, code }) {
   const j = parseJson(stdout);
-  const all = `${stdout}\n${stderr}`;
   if (!j || j.error || code !== 0 || typeof j.response !== 'string') {
-    return fail(all, resetFromDuration(all));
+    const err = j ? `${j.error?.type ?? ''} ${j.error?.message ?? ''}\n${stderr}` : `${stdout}\n${stderr}`;
+    return fail(err, resetFromDuration(err));
   }
   let inputTokens = 0;
   let outputTokens = 0;

@@ -18,8 +18,10 @@ export function buildCommand({ modelId, taskFile, permissions }) {
 
 export function parseResult({ stdout, stderr, code }) {
   const j = parseJson(stdout);
-  const all = `${stdout}\n${stderr}`;
-  if (!j || j.status !== 'SUCCESS' || code !== 0) return fail(all, resetFromDuration(all));
+  if (!j || j.status !== 'SUCCESS' || code !== 0) {
+    const err = j ? `${j.error ?? ''}\n${stderr}` : `${stdout}\n${stderr}`;
+    return fail(err, resetFromDuration(err));
+  }
   return {
     ok: true,
     text: String(j.response ?? '').trim(),

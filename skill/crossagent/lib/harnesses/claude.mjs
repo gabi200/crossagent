@@ -17,8 +17,7 @@ export function buildCommand({ modelId, taskFile, permissions }) {
 
 export function parseResult({ stdout, stderr, code }) {
   const j = parseJson(stdout);
-  const all = `${stdout}\n${stderr}`;
-  if (!j || typeof j !== 'object') return fail(all);
+  if (!j || typeof j !== 'object') return fail(`${stdout}\n${stderr}`);
   const u = j.usage ?? {};
   const usage = {
     inputTokens: (u.input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0),
@@ -28,7 +27,9 @@ export function parseResult({ stdout, stderr, code }) {
   if (j.is_error || code !== 0) {
     // "Claude AI usage limit reached|<epoch seconds>"
     const m = /limit reached\|(\d{9,})/.exec(String(j.result ?? ''));
-    return fail(all, m ? Number(m[1]) * 1000 : null, usage);
+    // Only error-bearing fields are classified; a reply's text never is.
+    const err = j.is_error ? [j.result, j.api_error_type, j.api_error_status, stderr] : [stderr];
+    return fail(err.filter((x) => x != null).join('\n'), m && j.is_error ? Number(m[1]) * 1000 : null, usage);
   }
   return { ok: true, text: String(j.result ?? ''), usage, failure: null, resetsAt: null };
 }

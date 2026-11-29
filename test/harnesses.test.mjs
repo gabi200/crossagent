@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdtempSync } from 'node:fs';
+import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { ADAPTERS, TASK_PROMPT } from '../skill/crossagent/lib/harnesses/index.mjs';
@@ -28,9 +29,9 @@ const EXPECT = {
     full: ['--print', P, '--model', 'm1', '--output-format', 'json', '--dangerously-skip-permissions'],
   },
   codex: {
-    read: ['exec', '--json', '-m', 'm1', '-s', 'read-only', P],
-    edit: ['exec', '--json', '-m', 'm1', '-s', 'workspace-write', P],
-    full: ['exec', '--json', '-m', 'm1', '-s', 'danger-full-access', P],
+    read: ['exec', '--json', '-m', 'm1', '-s', 'read-only', '--skip-git-repo-check', P],
+    edit: ['exec', '--json', '-m', 'm1', '-s', 'workspace-write', '--skip-git-repo-check', P],
+    full: ['exec', '--json', '-m', 'm1', '-s', 'danger-full-access', '--skip-git-repo-check', P],
   },
   opencode: {
     read: ['run', '-m', 'm1', '--format', 'json', '--agent', 'plan', P],
@@ -58,13 +59,20 @@ for (const [h, a] of Object.entries(ADAPTERS)) {
   });
 
   test(`${h}: prompt is a fixed one-liner`, () => {
-    // The task body (quotes, newlines, 40k chars) lives in the file, never in argv.
-    const nasty = 'say "hi"\n`rm -rf`\n$(x)\n' + 'x'.repeat(40000);
-    assert.ok(nasty.length > 40000);
-    const { args } = a.buildCommand({ modelId: 'm1', taskFile: TF, cwd: '/work', permissions: 'edit' });
-    for (const arg of args) {
-      assert.ok(arg.length <= 300, `arg too long: ${arg.length}`);
-      assert.ok(!/[\r\n]/.test(arg));
+    // The task body (quotes, newlines, 40k chars) lives in the file; argv only carries its path.
+    const dir = mkdtempSync(path.join(os.tmpdir(), 'ca-task-'));
+    const taskFile = path.join(dir, 'task.md');
+    const body = 'say "hi"\n`rm -rf`\n$(x)\n\'q\'\n' + 'x'.repeat(40000);
+    writeFileSync(taskFile, body);
+    assert.ok(readFileSync(taskFile, 'utf8').length > 40000);
+    for (const perm of ['read', 'edit', 'full']) {
+      const { args } = a.buildCommand({ modelId: 'm1', taskFile, cwd: dir, permissions: perm });
+      assert.ok(args.some((x) => x.includes(taskFile)), 'args reference the path');
+      for (const arg of args) {
+        assert.ok(arg.length <= 300, `arg too long: ${arg.length}`);
+        assert.ok(!/[\r\n]/.test(arg));
+        assert.ok(!arg.includes('rm -rf'));
+      }
     }
   });
 
@@ -154,3 +162,53 @@ test('opencode: exit 0 with an error event is a failure', () => {
   assert.equal(r.ok, false);
   assert.equal(r.failure, 'auth');
 });
+
+// Agent transcript text must never drive classification. Each case is a failed run
+// (killed / segfault) whose reply mentions limit-ish and auth-ish words.
+const NOISE = 'implement rate limiting: quota check, 429 handler, 401 -> /login redirect, usage limit page';
+const TRANSCRIPTS = {
+  claude: JSON.stringify({ type: 'result', is_error: false, result: NOISE, usage: { input_tokens: 1, output_tokens: 1 } }),
+  gemini: JSON.stringify({ response: NOISE }),
+  agy: JSON.stringify({ status: 'SUCCESS', response: NOISE }),
+  codex: [
+    JSON.stringify({ type: 'thread.started', thread_id: 't' }),
+    JSON.stringify({ type: 'item.completed', item: { id: 'i', type: 'agent_message', text: NOISE } }),
+    JSON.stringify({ type: 'item.completed', item: { id: 'j', type: 'command_execution', aggregated_output: NOISE } }),
+  ].join('\n'),
+  opencode: [
+    JSON.stringify({ type: 'step_start', part: {} }),
+    JSON.stringify({ type: 'text', part: { text: NOISE } }),
+  ].join('\n'),
+};
+
+for (const h of Object.keys(ADAPTERS)) {
+  test(`${h}: failed run whose transcript mentions rate limit/quota/401 -> error`, () => {
+    const r = ADAPTERS[h].parseResult({ stdout: TRANSCRIPTS[h], stderr: 'process killed by timeout', code: 137 });
+    assert.equal(r.ok, false);
+    assert.equal(r.failure, 'error');
+    assert.equal(r.resetsAt, null);
+  });
+}
+
+const OK_NOISE = {
+  claude: JSON.stringify({ type: 'result', is_error: false, result: 'you hit the rate limit', usage: { input_tokens: 1, output_tokens: 3 } }),
+  gemini: JSON.stringify({ response: 'you hit the rate limit', stats: { models: {} } }),
+  agy: JSON.stringify({ status: 'SUCCESS', response: 'you hit the rate limit', usage: { input_tokens: 1, output_tokens: 3 } }),
+  codex: [
+    JSON.stringify({ type: 'item.completed', item: { type: 'agent_message', text: 'you hit the rate limit (429, quota)' } }),
+    JSON.stringify({ type: 'turn.completed', usage: { input_tokens: 1, output_tokens: 3 } }),
+  ].join('\n'),
+  opencode: [
+    JSON.stringify({ type: 'text', part: { text: 'you hit the rate limit' } }),
+    JSON.stringify({ type: 'step_finish', part: { tokens: { input: 1, output: 3 }, cost: 0 } }),
+  ].join('\n'),
+};
+
+for (const h of Object.keys(ADAPTERS)) {
+  test(`${h}: exit 0 reply saying "you hit the rate limit" stays ok`, () => {
+    const r = ADAPTERS[h].parseResult({ stdout: OK_NOISE[h], stderr: '', code: 0 });
+    assert.equal(r.ok, true);
+    assert.equal(r.failure, null);
+    assert.match(r.text, /rate limit/);
+  });
+}

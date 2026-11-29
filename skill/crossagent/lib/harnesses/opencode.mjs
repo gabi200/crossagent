@@ -15,10 +15,16 @@ export function buildCommand({ modelId, taskFile, permissions }) {
 
 export function parseResult({ stdout, stderr, code }) {
   const events = parseJsonLines(stdout);
-  const all = `${stdout}\n${stderr}`;
   const errored = events.some((e) => e.type === 'error');
   const finished = events.some((e) => e.type === 'step_finish');
-  if (errored || !finished || code !== 0) return fail(all, resetFromDuration(all));
+  if (errored || !finished || code !== 0) {
+    const err = events
+      .filter((e) => e.type === 'error')
+      .map((e) => `${e.error?.type ?? ''} ${e.error?.message ?? ''} ${e.error?.status ?? ''} ${e.error?.response?.body ?? ''}`)
+      .concat(stderr)
+      .join('\n');
+    return fail(err, resetFromDuration(err));
+  }
   let text = '';
   let inputTokens = 0;
   let outputTokens = 0;
