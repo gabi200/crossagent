@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import os from 'node:os';
 import crypto from 'node:crypto';
-import { spawnSync } from 'node:child_process';
 import { loadConfig } from './config.mjs';
 import { stateDir } from './paths.mjs';
 import { readJson, writeJsonAtomic } from './fsutil.mjs';
@@ -14,111 +14,17 @@ import { spawnHarness } from './spawn.mjs';
 import { composeRunHandoff, writeRunHandoff, appendLog } from './handoff.mjs';
 import { syncCodex } from './sources/codex.mjs';
 import { isGitRepo, createWorktree, worktreeDiff, excludeStateFiles } from './worktree.mjs';
+import { live, killTree, trackRun, untrackRun, killLiveChildren, liveChildCount, markLiveRunsInterrupted, pidIsDead, acquireWriteLock } from './runlock.mjs';
 
 const POLL_MS = 30000;
 const LOCK_WAIT_MS = 30 * 60 * 1000;
 const LOCK_RETRY_MS = 500;
-const GUARD_STALE_MS = 5000;
 const progressName = (runId) => `.crossagent-progress-${runId}.md`;
+// The CLI gets its task from inside its own cwd: sandboxed CLIs cannot read the run folder (C2).
+const cwdTaskName = (runId) => `.crossagent-task-${runId}.md`;
 const OUTPUT_TAIL_LINES = 60;
 
-// ---- live children and signal cleanup (detached harness groups would otherwise outlive Ctrl-C)
-
-const live = new Set();
-const liveRuns = new Map();
-const interrupt = (code) => { markLiveRunsInterrupted(); killLiveChildren(); process.exit(code); };
-const onSigint = () => interrupt(130);
-const onSigterm = () => interrupt(143);
-const onExit = () => killLiveChildren();
-
-function killTree(pid) {
-  if (process.platform === 'win32') {
-    spawnSync('taskkill', ['/pid', String(pid), '/t', '/f'], { windowsHide: true, stdio: 'ignore' });
-  } else {
-    try { process.kill(-pid, 'SIGKILL'); } catch { try { process.kill(pid, 'SIGKILL'); } catch { /* gone */ } }
-  }
-}
-
-// Handlers are installed while any run is live (children only exist inside runs).
-function trackRun(runId, entry) {
-  if (liveRuns.size === 0) {
-    process.on('SIGINT', onSigint);
-    process.on('SIGTERM', onSigterm);
-    process.on('exit', onExit);
-  }
-  liveRuns.set(runId, entry);
-}
-
-function untrackRun(runId) {
-  if (!liveRuns.delete(runId) || liveRuns.size) return;
-  process.off('SIGINT', onSigint);
-  process.off('SIGTERM', onSigterm);
-  process.off('exit', onExit);
-}
-
-export function killLiveChildren() {
-  for (const pid of live) killTree(pid);
-}
-
-export function markLiveRunsInterrupted() {
-  for (const { record, save } of liveRuns.values()) {
-    Object.assign(record, { status: 'failed', interrupted: true, endedAt: Date.now() });
-    try { save(); } catch { /* best effort while exiting */ }
-  }
-}
-
-export const liveChildCount = () => live.size;
-
-// ---- write lock for writing runs outside git
-
-function lockIsStale(lock) {
-  let pid;
-  try { pid = Number(fs.readFileSync(lock, 'utf8').trim()); } catch { return false; }
-  if (!pid) {
-    try { return Date.now() - fs.statSync(lock).mtimeMs > 60000; } catch { return false; }
-  }
-  try { process.kill(pid, 0); return false; } catch (e) { return e.code === 'ESRCH'; }
-}
-
-// Stealing is serialised by a guard file and re-checked under it, so two waiters
-// can never both remove a lock that one of them has just re-taken.
-// A guard older than GUARD_STALE_MS was left by a crashed waiter and is removed.
-function stealStale(lock) {
-  const guard = `${lock}.steal`;
-  try {
-    fs.closeSync(fs.openSync(guard, 'wx'));
-  } catch {
-    try { if (Date.now() - fs.statSync(guard).mtimeMs > GUARD_STALE_MS) fs.unlinkSync(guard); } catch { /* stuck or gone */ }
-    return;
-  }
-  try {
-    if (lockIsStale(lock)) fs.unlinkSync(lock);
-  } catch { /* lost the race */ } finally {
-    try { fs.unlinkSync(guard); } catch { /* gone */ }
-  }
-}
-
-async function acquireWriteLock(projectDir, { timeoutMs, retryMs }) {
-  const lock = path.join(stateDir(projectDir), 'write.lock');
-  fs.mkdirSync(path.dirname(lock), { recursive: true });
-  const start = Date.now();
-  for (;;) {
-    try {
-      const fd = fs.openSync(lock, 'wx');
-      fs.writeSync(fd, String(process.pid));
-      fs.closeSync(fd);
-      return () => { try { fs.unlinkSync(lock); } catch { /* gone */ } };
-    } catch (e) {
-      if (e.code !== 'EEXIST' && e.code !== 'EPERM' && e.code !== 'EACCES') throw e;
-    }
-    if (lockIsStale(lock)) {
-      stealStale(lock);
-      if (!fs.existsSync(lock)) continue;
-    }
-    if (Date.now() - start > timeoutMs) throw new Error(`timed out waiting for ${lock}`);
-    await new Promise((r) => setTimeout(r, retryMs));
-  }
-}
+export { killLiveChildren, liveChildCount, markLiveRunsInterrupted };
 
 // ---- helpers
 
@@ -128,11 +34,15 @@ export function makeRunId(ms) {
   return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}-${crypto.randomBytes(2).toString('hex')}`;
 }
 
-function writeTask(file, text, progressFile) {
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, `${text.replace(/\s*$/, '')}\n\n---\n\n## Progress file\n\n` +
+// Writes the canonical copy into the run folder and the copy the CLI reads into its cwd.
+function writeTask(files, text, progressFile) {
+  const body = `${text.replace(/\s*$/, '')}\n\n---\n\n## Progress file\n\n` +
     `Keep \`${progressFile}\` current while you work, as three Markdown lists under the headings ` +
-    `Done, Doing and Next. Update it after every step: if you are cut off, another model resumes from it.\n`);
+    `Done, Doing and Next. Update it after every step: if you are cut off, another model resumes from it.\n`;
+  for (const file of files) {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, body);
+  }
 }
 
 const readText = (file) => { try { return fs.readFileSync(file, 'utf8'); } catch { return ''; } };
@@ -168,8 +78,8 @@ function pickRoute({ pinned, type, tier, excludeProvider, excludeModels, routing
   return { pick: type ? route({ ...base, type, tier }) : null, pinnedReason };
 }
 
-async function runAttempt({ pick, adapter, harnessPath, taskFile, cwd, config, env, now, spawnFn, pollMs, timeoutMs }) {
-  const { args, stdin } = adapter.buildCommand({ modelId: pick.modelId, taskFile, cwd, permissions: config.permissions });
+async function runAttempt({ pick, adapter, harnessPath, taskFile, cliTaskFile, cwd, config, env, now, spawnFn, pollMs, timeoutMs }) {
+  const { args, stdin } = adapter.buildCommand({ modelId: pick.modelId, taskFile: cliTaskFile, cwd, permissions: config.permissions });
   const startedAt = now();
   let child = null;
   let stopped = false;
@@ -221,10 +131,12 @@ export async function runTask({ projectDir, taskText, type, tier = 1, modelKey =
     runId, status: 'running', modelKey: null, provider: null, harness: null, degraded: false,
     attempts: [], worktree: null, worktreeBase: null, cwd: projectDir, outputFile: path.join(runDir, 'output.md'),
     handoffFile: null, reroutes: 0, type: type ?? null, tier, writes, startedAt: now(), endedAt: null,
+    pid: process.pid, hostname: os.hostname(),
   };
   const save = () => writeJsonAtomic(path.join(runDir, 'meta.json'), record);
   const warn = (text) => appendLog(projectDir, { kind: 'warning', text: `Run ${runId}: ${text}` });
   let taskFile = path.join(runDir, 'task.md');
+  let cliTaskFile = null;
   let progressFile = null;
   fs.mkdirSync(runDir, { recursive: true });
   save();
@@ -246,7 +158,8 @@ export async function runTask({ projectDir, taskText, type, tier = 1, modelKey =
     // R10: the progress file lives in the run's cwd (harness sandboxes may refuse writes outside it)
     // and is copied into the run folder after every attempt.
     progressFile = path.join(cwd, progressName(runId));
-    writeTask(taskFile, taskText, progressFile);
+    cliTaskFile = path.join(cwd, cwdTaskName(runId));
+    writeTask([taskFile, cliTaskFile], taskText, progressFile);
     save();
 
     const excludeModels = [...givenExcludes];
@@ -276,7 +189,7 @@ export async function runTask({ projectDir, taskText, type, tier = 1, modelKey =
 
       const harnessPath = harnesses.find((h) => h.name === pick.harness).path;
       const { attempt, parsed, raw } = await runAttempt({
-        pick, adapter: adapters[pick.harness], harnessPath, taskFile, cwd, config, env, now, spawnFn,
+        pick, adapter: adapters[pick.harness], harnessPath, taskFile, cliTaskFile, cwd, config, env, now, spawnFn,
         pollMs: deps.pollMs ?? POLL_MS, timeoutMs: deps.timeoutMs ?? config.run_timeout_minutes * 60000,
       });
       if (fs.existsSync(progressFile)) fs.copyFileSync(progressFile, path.join(runDir, 'progress.md'));
@@ -333,7 +246,7 @@ export async function runTask({ projectDir, taskText, type, tier = 1, modelKey =
       record.reroutes = reroutes;
       appendLog(projectDir, { kind: 'reroute', text: `Run ${runId}: ${pick.modelKey} via ${pick.harness} ${attempt.outcome === 'limit' ? 'hit its limit' : attempt.timedOut ? `timed out after ${config.run_timeout_minutes} min` : 'was stopped at handoff_at'}; rerouting with handoff ${record.handoffFile} (reroute ${reroutes}/${config.max_reroutes}).` });
       taskFile = path.join(runDir, `task-${reroutes + 1}.md`);
-      writeTask(taskFile, md, progressFile);
+      writeTask([taskFile, cliTaskFile], md, progressFile);
     }
   } catch (e) {
     warn(`run failed: ${e.message}`);
@@ -342,8 +255,10 @@ export async function runTask({ projectDir, taskText, type, tier = 1, modelKey =
     return record;
   } finally {
     if (release) release();
-    // A worktree keeps its (git-excluded) progress file; the shared project dir does not.
-    if (progressFile && !record.worktree) { try { fs.unlinkSync(progressFile); } catch { /* none written */ } }
+    // A worktree keeps its (git-excluded) progress and task files; the shared project dir does not.
+    if (!record.worktree) {
+      for (const f of [progressFile, cliTaskFile]) if (f) { try { fs.unlinkSync(f); } catch { /* none written */ } }
+    }
     untrackRun(runId);
     record.endedAt = now();
     save();
@@ -354,5 +269,14 @@ export function listRuns(projectDir) {
   const dir = path.join(stateDir(projectDir), 'runs');
   let ids;
   try { ids = fs.readdirSync(dir); } catch { return []; }
-  return ids.sort().map((id) => readJson(path.join(dir, id, 'meta.json'), null)).filter(Boolean);
+  return ids.sort().map((id) => {
+    const file = path.join(dir, id, 'meta.json');
+    const meta = readJson(file, null);
+    // A detached run that died without writing its end state (I4).
+    if (meta?.status === 'running' && meta.hostname === os.hostname() && pidIsDead(meta.pid)) {
+      Object.assign(meta, { status: 'failed', orphaned: true });
+      try { writeJsonAtomic(file, meta); } catch { /* reported anyway */ }
+    }
+    return meta;
+  }).filter(Boolean);
 }

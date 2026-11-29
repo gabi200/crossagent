@@ -2,7 +2,7 @@
 // Scriptable fake harness. Prints Claude-style `--output-format json` results so the
 // real claude adapter can parse them.
 // Options (argv overrides env): --mode|FAKE_MODE ok|limit|auth|model|slow, --progress|FAKE_PROGRESS=1,
-// --log <file> (JSON lines: mode, model, cwd, task, start, end), --sleep <ms>, --write <file in cwd>.
+// --log <file> (JSON lines: mode, model, cwd, taskFile, task, start, end), --sleep <ms>, --write <file in cwd>.
 // The task file is read from the fixed prompt after -p ("Read the task in <file> and do it.");
 // the progress file path is read from the task footer ("Keep `<file>` current").
 import fs from 'node:fs';
@@ -24,7 +24,7 @@ const m = /Read the task in (.+?) and do it\./.exec(prompt);
 const taskFile = m ? m[1] : null;
 const task = taskFile ? fs.readFileSync(taskFile, 'utf8') : '';
 
-const entry = { mode, model, cwd: process.cwd(), task, start: Date.now(), end: null, pid: process.pid };
+const entry = { mode, model, cwd: process.cwd(), taskFile, task, start: Date.now(), end: null, pid: process.pid };
 const log = () => { if (logFile) fs.appendFileSync(logFile, JSON.stringify(entry) + '\n'); };
 
 const pm = /Keep `(.+?)` current/.exec(task);

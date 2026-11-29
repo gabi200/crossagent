@@ -5,7 +5,7 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { loadConfig, saveConfig } from './config.mjs';
 import { stateDir } from './paths.mjs';
-import { writeJsonAtomic } from './fsutil.mjs';
+import { readJson, writeJsonAtomic } from './fsutil.mjs';
 import { loadRouting } from './models.mjs';
 import { route, pickBrainstormSeats } from './route.mjs';
 import { allStatus } from './usage.mjs';
@@ -19,7 +19,7 @@ import { installSkills, installStatusline } from './install.mjs';
 export const SUBCOMMANDS = ['detect', 'config', 'route', 'brainstorm-seats', 'run', 'status', 'usage', 'handoff', 'log', 'install', 'install-statusline'];
 
 const BIN = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'bin', 'crossagent.mjs');
-const BOOLEAN = new Set(['json', 'writes', 'background', 'dry-run', 'global', 'help']);
+const BOOLEAN = new Set(['json', 'writes', 'background', 'wait', 'dry-run', 'global', 'help']);
 const REPEAT = new Set(['harness', 'exclude-model']);
 const BALANCE_TIMEOUT_MS = 5000;
 
@@ -30,8 +30,8 @@ export const USAGE = `usage: crossagent <command> [options]   (add --json for ma
   route --type <t> [--tier n] [--exclude-provider p] [--exclude-model key...]
   brainstorm-seats [--n 4]
   run --task <file> --type <t> [--tier n] [--model key] [--exclude-provider p] [--exclude-model key...]
-      [--writes] [--background]
-  status [runId]
+      [--writes] [--wait]          runs in the background and prints the runId; --wait blocks until it ends
+  status [runId]                            poll a run: running, then done | failed | handed-off
   usage
   handoff write --from-json <file> | read
   log --kind <k> --text <t>
@@ -68,10 +68,24 @@ const table = (rows) => {
   return rows.map((r) => r.map((cell, c) => String(cell).padEnd(w[c])).join('  ').trimEnd()).join('\n');
 };
 
-function defaultSpawnBackground({ args, cwd, env }) {
-  spawn(process.execPath, [BIN, ...args], { cwd, env, detached: true, stdio: 'ignore', windowsHide: true }).unref();
+// The detached child's stderr goes to <run>/background.log; a child that cannot start or dies
+// before writing its end state is marked failed in meta.json (status also checks the pid, I4).
+function defaultSpawnBackground({ args, cwd, env, runDir }) {
+  const metaFile = path.join(runDir, 'meta.json');
+  const markFailed = (error) => {
+    const meta = readJson(metaFile, {});
+    if (meta.status === 'running') writeJsonAtomic(metaFile, { ...meta, status: 'failed', error, endedAt: Date.now() });
+  };
+  const log = fs.openSync(path.join(runDir, 'background.log'), 'a');
+  const child = spawn(process.execPath, [BIN, ...args], { cwd, env, detached: true, stdio: ['ignore', 'ignore', log], windowsHide: true });
+  fs.closeSync(log);
+  child.on('error', (e) => { try { markFailed(`could not start the background run: ${e.message}`); } catch { /* status reports it orphaned */ } });
+  child.on('exit', (code) => { if (code) { try { markFailed(`background run exited with code ${code}`); } catch { /* ignore */ } } });
+  child.unref();
+  return { pid: child.pid ?? null };
 }
 
+const statusText = (r) => `${r.status}${r.orphaned ? ' (orphaned)' : ''}`;
 const fmtReset = (ms) => (ms ? new Date(ms).toISOString().slice(0, 16).replace('T', ' ') : '-');
 
 export async function main(argv, { stdout = process.stdout, stderr = process.stderr, cwd = process.cwd(), env = process.env, deps = {} } = {}) {
@@ -181,14 +195,21 @@ const HANDLERS = {
     let taskText;
     try { taskText = fs.readFileSync(taskFile, 'utf8'); } catch { throw new Error(`cannot read task file ${taskFile}`); }
     const tier = intFlag(flags.tier, 'tier', 1);
-    if (flags.background) {
+    // C1: every dispatch runs detached by default, so no host tool-call timeout can kill it.
+    if (!flags.wait) {
       const runId = makeRunId(Date.now());
-      writeJsonAtomic(path.join(stateDir(cwd), 'runs', runId, 'meta.json'), { runId, status: 'running', startedAt: Date.now(), attempts: [] });
-      const args = ['run', '--task', taskFile, '--run-id', runId, '--tier', String(tier)];
+      const runDir = path.join(stateDir(cwd), 'runs', runId);
+      const metaFile = path.join(runDir, 'meta.json');
+      const placeholder = { runId, status: 'running', startedAt: Date.now(), attempts: [], pid: null, hostname: os.hostname() };
+      writeJsonAtomic(metaFile, placeholder);
+      const args = ['run', '--wait', '--task', taskFile, '--run-id', runId, '--tier', String(tier)];
       for (const k of ['type', 'model', 'exclude-provider']) if (flags[k]) args.push(`--${k}`, flags[k]);
       for (const k of flags['exclude-model'] ?? []) args.push('--exclude-model', k);
       if (flags.writes) args.push('--writes');
-      d.spawnBackground({ args, cwd, env });
+      const { pid = null } = (await d.spawnBackground({ args, cwd, env, runDir })) ?? {};
+      // The child writes its own pid too; this covers a child that dies before its first save.
+      const meta = readJson(metaFile, placeholder);
+      if (pid && !meta.pid) writeJsonAtomic(metaFile, { ...meta, pid });
       return emit({ runId, background: true }, runId);
     }
     const rec = await d.runTask({
@@ -209,12 +230,12 @@ const HANDLERS = {
     if (id) {
       const run = runs.find((r) => r.runId === id);
       if (!run) throw new Error(`no run "${id}"`);
-      return emit({ run }, [`${run.runId}  ${run.status}`, run.modelKey ? `model: ${run.modelKey} via ${run.harness}` : null,
+      return emit({ run }, [`${run.runId}  ${statusText(run)}`, run.modelKey ? `model: ${run.modelKey} via ${run.harness}` : null,
         `attempts: ${(run.attempts || []).map((a) => `${a.modelKey}:${a.outcome}`).join(', ') || '-'}`,
         run.outputFile ? `output: ${run.outputFile}` : null, run.handoffFile ? `handoff: ${run.handoffFile}` : null,
       ].filter(Boolean).join('\n'));
     }
-    emit({ runs }, runs.length ? table(runs.map((r) => [r.runId, r.status, r.modelKey ?? '-'])) : 'no runs');
+    emit({ runs }, runs.length ? table(runs.map((r) => [r.runId, statusText(r), r.modelKey ?? '-'])) : 'no runs');
   },
 
   async usage({ cwd, env, emit, d }) {

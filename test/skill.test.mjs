@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { SUBCOMMANDS } from '../skill/crossagent/lib/cli.mjs';
+import { SUBCOMMANDS, USAGE } from '../skill/crossagent/lib/cli.mjs';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SKILL_DIR = path.join(ROOT, 'skill', 'crossagent');
@@ -68,4 +68,24 @@ test('every crossagent subcommand mentioned in skill docs exists in cli.mjs', ()
     }
   }
   assert.ok(seen > 0, 'no subcommands mentioned at all');
+});
+
+test('every --flag used with a crossagent command in the docs is in the CLI usage', () => {
+  for (const file of skillDocs()) {
+    for (const line of read(file).split(/\r?\n/)) {
+      if (!/crossagent\.mjs \w/.test(line)) continue;
+      for (const [flag] of line.matchAll(/--[a-z][\w-]*/g)) {
+        assert.ok(flag === '--json' || flag === '--help' || USAGE.includes(flag), `${path.basename(file)} uses ${flag}, which the CLI does not document: ${line}`);
+      }
+    }
+  }
+});
+
+test('C1: docs dispatch in the background and poll status', () => {
+  for (const file of skillDocs()) assert.doesNotMatch(read(file), /--background/, `${path.basename(file)} still mentions --background`);
+  const skill = read(SKILL);
+  assert.match(skill, /status <runId>/);
+  assert.match(skill, /every 30.{1,3}60 s/);
+  for (const s of ['done', 'failed', 'handed-off']) assert.match(skill, new RegExp(`\`${s}\``));
+  assert.match(read(path.join(REFS, 'routing.md')), /--wait/);
 });

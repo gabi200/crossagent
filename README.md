@@ -61,7 +61,7 @@ Ask your agent for multi-model work: "brainstorm this with several models", "use
 2. asks you once whether to use subagents, which models to allow, your Claude plan, your Google daily cap (default 1500) and a DeepSeek budget, only for providers you allow,
 3. saves the answers. Later sessions do not ask again.
 
-Then it decomposes the work, dispatches subagents, cross-checks each checkpoint with a different provider, and keeps `.crossagent/handoff/orchestrator.md` current. Decisions, verdicts and rulings go to `.crossagent/log.md`.
+Then it decomposes the work, dispatches subagents (each `run` starts in the background and is polled with `status <runId>`, so no tool-call timeout can cut it off), cross-checks each checkpoint with a different provider, and keeps `.crossagent/handoff/orchestrator.md` current. Decisions, verdicts and rulings go to `.crossagent/log.md`.
 
 You can run the CLI yourself:
 

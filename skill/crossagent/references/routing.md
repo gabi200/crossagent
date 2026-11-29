@@ -60,23 +60,27 @@ node <skill dir>/bin/crossagent.mjs run --task .crossagent/tasks/<name>.md --typ
 Options:
 
 - `--writes`: the task edits files. In a git repo the run gets its own worktree at `.crossagent/worktrees/<runId>` on branch `crossagent/<runId>`. Outside git, writing runs wait for each other.
-- `--background`: return the run id at once and run detached. Use it for read-only runs (research, review, brainstorm) you want in parallel. Poll with `status <runId>`.
+- `--wait`: block until the run ends and print its final status (exit 0 done, 3 handed-off, 1 failed). For scripts only: a run can outlast any tool-call timeout, so you never use it.
 - `--model <key>`: pin a model. If it is not eligible, the run logs a warning and routes by `--type` instead.
 - `--exclude-provider <p>`: use any other provider first, even below `--tier`; fall back to this provider only when no other is usable (then the run is marked degraded).
 - `--exclude-model <key>`: never use this model. Repeatable. Also works on `route`.
 
-Run writing tasks in the foreground or one at a time per area of code, so their worktrees do not conflict when merged.
+`run` always dispatches in the background and prints only the run id. Several runs can be out at once; give concurrent writing runs separate areas of code so their worktrees do not conflict when merged.
 
-Output:
+Poll every 30-60 s, doing other work in between:
 
 ```
-<runId>
-status: done
+node <skill dir>/bin/crossagent.mjs status <runId>
+```
+
+```
+<runId>  done
 model: claude-sonnet-5.5 via claude
+attempts: claude-sonnet-5.5:ok
 output: <project>/.crossagent/runs/<runId>/output.md
 ```
 
-Read the output file. `node <skill dir>/bin/crossagent.mjs status <runId> --json` gives the full record, including `worktree` and `worktreeBase` for a writing run.
+`running` means keep polling. The run has ended at `done`, `handed-off` or `failed`; `failed (orphaned)` means its background process died without finishing. Read the output file. `node <skill dir>/bin/crossagent.mjs status <runId> --json` gives the full record, including `worktree` and `worktreeBase` for a writing run.
 
 Right after every dispatch, update your handoff ([handoff.md](handoff.md)).
 

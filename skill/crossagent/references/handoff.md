@@ -67,13 +67,15 @@ Write it so a model that has never seen this conversation can continue. Name fil
 
 ## Resuming a `handed-off` run
 
-A run ends `handed-off` (exit 3) when every eligible model hit a limit or `max_reroutes` ran out. `status <runId>` shows `handoff: .crossagent/handoff/<runId>.md`. That file holds the original task, the progress so far, the changes made, the last output and the next step.
+A run ends `handed-off` when every eligible model hit a limit or `max_reroutes` ran out. `status <runId>` shows `handoff: .crossagent/handoff/<runId>.md`. That file holds the original task, the progress so far, the changes made, the last output and the next step.
 
 Re-dispatch with the handoff file as the task, same type and tier:
 
 ```
 node <skill dir>/bin/crossagent.mjs run --task .crossagent/handoff/<runId>.md --type <type> --tier <tier>
 ```
+
+It prints a new run id; poll `status <new runId>` every 30-60 s as for any run.
 
 For a writing run, its changes are still in its worktree. Commit them there (`git -C <worktree> add -A`, then `git -C <worktree> commit -m "partial: <runId>"`). Copy the handoff file to a new task file, add the line "First run `git merge crossagent/<runId>` in your working directory; it holds the previous model's changes.", and dispatch that file with `--writes`. The new run's branch replaces the old one for review and merge.
 

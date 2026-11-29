@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { main, SUBCOMMANDS } from '../skill/crossagent/lib/cli.mjs';
 import { setExact, markExhausted } from '../skill/crossagent/lib/usage.mjs';
 
@@ -103,7 +104,7 @@ test('run passes options to runTask and prints runId and status', async () => {
   let got;
   const t = setup({ deps: { runTask: async (o) => { got = o; return { runId: 'r1', status: 'done', modelKey: 'm', harness: 'h', outputFile: '/o.md' }; } } });
   fs.writeFileSync(path.join(t.cwd, 'task.md'), 'do the thing');
-  const r = await t.run('run', '--task', 'task.md', '--type', 'coding', '--tier', '2', '--model', 'm', '--exclude-provider', 'google', '--writes');
+  const r = await t.run('run', '--task', 'task.md', '--type', 'coding', '--tier', '2', '--model', 'm', '--exclude-provider', 'google', '--writes', '--wait');
   assert.equal(r.code, 0);
   assert.match(r.out, /^r1$/m);
   assert.match(r.out, /status: done/);
@@ -114,42 +115,78 @@ test('run passes options to runTask and prints runId and status', async () => {
   assert.equal(got.excludeProvider, 'google');
   assert.equal(got.writes, true);
   assert.equal(got.projectDir, t.cwd);
-  assert.equal(JSON.parse((await t.run('run', '--task', 'task.md', '--type', 'coding', '--json')).out).run.runId, 'r1');
+  assert.equal(JSON.parse((await t.run('run', '--task', 'task.md', '--type', 'coding', '--json', '--wait')).out).run.runId, 'r1');
 });
 
 test('run exit codes: failed 1, handed-off 3, missing task file 1', async () => {
   let status = 'failed';
   const t = setup({ deps: { runTask: async () => ({ runId: 'r', status }) } });
   fs.writeFileSync(path.join(t.cwd, 'task.md'), 'x');
-  assert.equal((await t.run('run', '--task', 'task.md', '--type', 'coding')).code, 1);
+  assert.equal((await t.run('run', '--task', 'task.md', '--type', 'coding', '--wait')).code, 1);
   status = 'handed-off';
-  assert.equal((await t.run('run', '--task', 'task.md', '--type', 'coding')).code, 3);
+  assert.equal((await t.run('run', '--task', 'task.md', '--type', 'coding', '--wait')).code, 3);
   const miss = await t.run('run', '--task', 'nope.md', '--type', 'coding');
   assert.equal(miss.code, 1);
   assert.match(miss.err, /nope\.md/);
 });
 
-test('run --background detaches via execPath and prints runId immediately', async () => {
+test('C1: run dispatches in the background by default and prints the runId immediately', async () => {
   let call;
-  const t = setup({ deps: { spawnBackground: (c) => { call = c; } } });
+  let ran = false;
+  const t = setup({ deps: { spawnBackground: (c) => { call = c; return { pid: 4242 }; }, runTask: async () => { ran = true; return {}; } } });
   fs.writeFileSync(path.join(t.cwd, 'task.md'), 'x');
-  const r = await t.run('run', '--task', 'task.md', '--type', 'coding', '--background', '--writes');
+  const r = await t.run('run', '--task', 'task.md', '--type', 'coding', '--writes');
   assert.equal(r.code, 0);
+  assert.equal(ran, false);
   const id = r.out.trim();
   assert.match(id, /^\d{8}-\d{6}-[0-9a-f]{4}$/);
   assert.equal(call.cwd, t.cwd);
-  assert.ok(call.args.includes('run') && call.args.includes('--writes'));
+  assert.ok(call.args.includes('run') && call.args.includes('--writes') && call.args.includes('--wait'));
   assert.ok(!call.args.includes('--background'));
   assert.equal(call.args[call.args.indexOf('--run-id') + 1], id);
   assert.ok(path.isAbsolute(call.args[call.args.indexOf('--task') + 1]));
   const meta = JSON.parse(fs.readFileSync(path.join(t.cwd, '.crossagent', 'runs', id, 'meta.json'), 'utf8'));
   assert.equal(meta.status, 'running');
+  assert.equal(meta.pid, 4242);
+  assert.equal(meta.hostname, os.hostname());
+  assert.equal((await t.run('run', '--task', 'task.md', '--type', 'coding', '--background')).code, 0);
+  assert.equal(ran, false);
+  assert.equal(JSON.parse((await t.run('run', '--task', 'task.md', '--type', 'coding', '--json')).out).background, true);
+});
+
+test('C1: a real background run detaches, records its pid and reaches a terminal status', async () => {
+  const t = setup();
+  fs.mkdirSync(t.env.CROSSAGENT_HOME, { recursive: true });
+  fs.writeFileSync(path.join(t.env.CROSSAGENT_HOME, 'harnesses.json'), '[]');
+  fs.writeFileSync(path.join(t.cwd, 'task.md'), 'x');
+  const r = await t.run('run', '--task', 'task.md', '--type', 'coding');
+  assert.equal(r.code, 0);
+  const id = r.out.trim();
+  let run;
+  for (let i = 0; i < 200; i++) {
+    run = JSON.parse((await t.run('status', id, '--json')).out).run;
+    if (run.status !== 'running') break;
+    await new Promise((res) => setTimeout(res, 100));
+  }
+  assert.equal(run.status, 'failed');
+  assert.equal(typeof run.pid, 'number');
+  assert.equal(run.orphaned, undefined);
+});
+
+test('I4: status shows a dead background run as failed (orphaned)', async () => {
+  const t = setup();
+  const dead = spawnSync(process.execPath, ['-e', '']).pid;
+  const dir = path.join(t.cwd, '.crossagent', 'runs', 'r8');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'meta.json'), JSON.stringify({ runId: 'r8', status: 'running', pid: dead, hostname: os.hostname(), attempts: [] }));
+  assert.match((await t.run('status')).out, /r8\s+failed \(orphaned\)/);
+  assert.match((await t.run('status', 'r8')).out, /r8\s+failed \(orphaned\)/);
 });
 
 test('run with nothing eligible fails through the real engine', async () => {
   const t = setup();
   fs.writeFileSync(path.join(t.cwd, 'task.md'), 'x');
-  const r = await t.run('run', '--task', 'task.md', '--type', 'coding');
+  const r = await t.run('run', '--task', 'task.md', '--type', 'coding', '--wait');
   assert.equal(r.code, 1);
   assert.match(r.out, /status: failed/);
 });
@@ -254,9 +291,9 @@ test('R21: run --exclude-model reaches runTask and background args', async () =>
     spawnBackground: (o) => { bg = o; },
   } });
   fs.writeFileSync(path.join(t.cwd, 'task.md'), 'x');
-  assert.equal((await t.run('run', '--task', 'task.md', '--type', 'review', '--exclude-model', 'a', '--exclude-model', 'b')).code, 0);
+  assert.equal((await t.run('run', '--task', 'task.md', '--type', 'review', '--exclude-model', 'a', '--exclude-model', 'b', '--wait')).code, 0);
   assert.deepEqual(got.excludeModels, ['a', 'b']);
-  await t.run('run', '--task', 'task.md', '--type', 'coding');
+  await t.run('run', '--task', 'task.md', '--type', 'coding', '--wait');
   assert.deepEqual(got.excludeModels, []);
   assert.equal((await t.run('run', '--task', 'task.md', '--type', 'review', '--exclude-model', 'a', '--background')).code, 0);
   const i = bg.args.indexOf('--exclude-model');

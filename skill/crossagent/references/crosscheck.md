@@ -58,7 +58,7 @@ Minor style preferences are not issues. Every issue must be concrete.
 node <skill dir>/bin/crossagent.mjs run --task .crossagent/tasks/review-<name>.md --type review --tier 3 --model <reviewer key> --exclude-provider <author provider> --exclude-model <author key>
 ```
 
-Reviews are read-only: never add `--writes`. Independent reviews may run in parallel with `--background`.
+Reviews are read-only: never add `--writes`. The run starts in the background and prints its run id; independent reviews can be out at once. Poll `node <skill dir>/bin/crossagent.mjs status <runId>` every 30-60 s until it is `done`, `failed` or `handed-off`.
 
 Read the verdict from the output file. Log it:
 

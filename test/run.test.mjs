@@ -435,3 +435,57 @@ test('R21: excludeModels passed in are never routed to', async () => {
   assert.equal(rec.status, 'done');
   assert.equal(rec.modelKey, 'g-model');
 });
+
+test('C2: the task file handed to the CLI lives in the run cwd and is removed after a read-only run', async () => {
+  const s = setup({ repo: true });
+  const rec = await runTask({
+    projectDir: s.dir, taskText: 'Look around', type: 'coding', tier: 1,
+    deps: { env: s.env, routing: ROUTING, adapters: fakeAdapters(s.log, { 'a-id': 'limit' }) },
+  });
+  assert.equal(rec.status, 'done');
+  const calls = readLog(s.log);
+  assert.equal(calls.length, 2);
+  for (const c of calls) {
+    assert.equal(path.basename(c.taskFile), `.crossagent-task-${rec.runId}.md`);
+    assert.equal(fs.realpathSync(path.dirname(c.taskFile)), fs.realpathSync(s.dir));
+  }
+  assert.match(calls[1].task, /# Handoff:/);
+  const runDir = path.join(s.dir, '.crossagent', 'runs', rec.runId);
+  assert.match(fs.readFileSync(path.join(runDir, 'task.md'), 'utf8'), /Look around/);
+  assert.match(fs.readFileSync(path.join(runDir, 'task-2.md'), 'utf8'), /# Handoff:/);
+  assert.equal(fs.existsSync(path.join(s.dir, `.crossagent-task-${rec.runId}.md`)), false);
+  assert.equal(git(s.dir, 'status', '--porcelain'), '');
+});
+
+test('C2: a writing run gets its task file inside the worktree, git-excluded', async () => {
+  const s = setup({ repo: true });
+  const rec = await runTask({
+    projectDir: s.dir, taskText: 'Add a file', type: 'coding', writes: true,
+    deps: { env: s.env, routing: ROUTING, adapters: fakeAdapters(s.log) },
+  });
+  assert.equal(rec.status, 'done');
+  const [c] = readLog(s.log);
+  assert.equal(fs.realpathSync(path.dirname(c.taskFile)), fs.realpathSync(rec.worktree));
+  assert.match(c.task, /Add a file/);
+  assert.equal(git(rec.worktree, 'status', '--porcelain'), '');
+});
+
+test('I4: meta records pid and hostname; a running run whose pid is gone is reported failed (orphaned) and persisted', async () => {
+  const s = setup();
+  const rec = await runTask({ projectDir: s.dir, taskText: 't', type: 'coding', deps: { env: s.env, routing: ROUTING, adapters: fakeAdapters(s.log) } });
+  assert.equal(rec.pid, process.pid);
+  assert.equal(rec.hostname, os.hostname());
+  const dead = spawnSync(process.execPath, ['-e', '']).pid;
+  const dir = path.join(s.dir, '.crossagent', 'runs', 'r-dead');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'meta.json'), JSON.stringify({ runId: 'r-dead', status: 'running', pid: dead, hostname: os.hostname(), attempts: [] }));
+  const other = path.join(s.dir, '.crossagent', 'runs', 'r-other');
+  fs.mkdirSync(other, { recursive: true });
+  fs.writeFileSync(path.join(other, 'meta.json'), JSON.stringify({ runId: 'r-other', status: 'running', pid: dead, hostname: 'some-other-host', attempts: [] }));
+  const runs = listRuns(s.dir);
+  const d = runs.find((r) => r.runId === 'r-dead');
+  assert.equal(d.status, 'failed');
+  assert.equal(d.orphaned, true);
+  assert.equal(runs.find((r) => r.runId === 'r-other').status, 'running');
+  assert.equal(JSON.parse(fs.readFileSync(path.join(dir, 'meta.json'), 'utf8')).orphaned, true);
+});

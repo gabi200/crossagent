@@ -29,13 +29,13 @@ Give 3 to 5 distinct ideas. For each: a one-line name, how it works,
 why it could win, and its biggest risk. Do not edit any files.
 ```
 
-Every seat gets the identical brief. Do not add your own ideas, preferences or other seats' output to it. Dispatch all seats in parallel:
+Every seat gets the identical brief. Do not add your own ideas, preferences or other seats' output to it. Dispatch all seats at once:
 
 ```
-node <skill dir>/bin/crossagent.mjs run --task .crossagent/tasks/brainstorm-<topic>-r1.md --type brainstorm --tier 2 --model <seat key> --background
+node <skill dir>/bin/crossagent.mjs run --task .crossagent/tasks/brainstorm-<topic>-r1.md --type brainstorm --tier 2 --model <seat key>
 ```
 
-Each prints a run id. Write your handoff with those run ids ([handoff.md](handoff.md)). Poll `node <skill dir>/bin/crossagent.mjs status <runId>` until each is `done`, then read `.crossagent/runs/<runId>/output.md`. If a seat fails, carry on with the others as long as at least 2 are done.
+Each prints a run id and runs in the background. Write your handoff with those run ids ([handoff.md](handoff.md)). Poll `node <skill dir>/bin/crossagent.mjs status <runId>` every 30-60 s until each is `done`, then read `.crossagent/runs/<runId>/output.md`. If a seat fails, carry on with the others as long as at least 2 are done.
 
 ## 3. Round 2: anonymised critique
 
@@ -49,7 +49,7 @@ point, and whether it would work under the constraints. Then name the 3 best
 ideas overall, by letter and idea name, and say why. Do not edit any files.
 ```
 
-Dispatch these in parallel with `--background`, as in round 1, each to its own seat with `--model <seat key>`. Update your handoff. Wait for all to finish.
+Dispatch these at once, as in round 1, each to its own seat with `--model <seat key>`. Update your handoff. Wait for all to finish.
 
 ## 4. Shortlist
 

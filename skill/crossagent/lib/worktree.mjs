@@ -3,8 +3,8 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { stateDir } from './paths.mjs';
 
-// Run state and the per-cwd progress file must never show up in a diff or in `git status`.
-const EXCLUDES = ['.crossagent/', '.crossagent-progress-*.md'];
+// Run state and the per-cwd progress and task files must never show up in a diff or in `git status`.
+const EXCLUDES = ['.crossagent/', '.crossagent-progress-*.md', '.crossagent-task-*.md'];
 
 function git(cwd, args) {
   return execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
