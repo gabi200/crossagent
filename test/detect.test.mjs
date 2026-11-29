@@ -49,3 +49,11 @@ test('writeHarnesses/readHarnesses round-trip', () => {
   assert.deepEqual(readHarnesses(dir), h);
   assert.ok(fs.existsSync(path.join(dir, '.crossagent', 'harnesses.json')));
 });
+
+test('defaultExec runs a .cmd shim in a path with spaces', { skip: process.platform !== 'win32' }, async () => {
+  const { defaultExec } = await import('../skill/crossagent/lib/detect.mjs');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ca sp ace-'));
+  const shim = path.join(dir, 'v.cmd');
+  fs.writeFileSync(shim, '@echo off\r\necho v9.9.9\r\n');
+  assert.equal((await defaultExec(shim)).trim(), 'v9.9.9');
+});

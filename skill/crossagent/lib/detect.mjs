@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { execFile } from 'node:child_process';
+import { spawnHarness } from './spawn.mjs';
 import { stateDir } from './paths.mjs';
 import { readJson, writeJsonAtomic } from './fsutil.mjs';
 
@@ -27,17 +27,10 @@ export function defaultWhich(name, env = process.env) {
   return null;
 }
 
-export function defaultExec(file) {
-  return new Promise((resolve, reject) => {
-    const isShim = process.platform === 'win32' && /\.(cmd|bat)$/i.test(file);
-    const opts = { timeout: 15000, windowsHide: true };
-    const cb = (err, stdout, stderr) => (err ? reject(err) : resolve(stdout || stderr));
-    if (isShim) {
-      execFile(process.env.ComSpec || 'cmd.exe', ['/d', '/s', '/c', `"${file}" --version`], { ...opts, windowsVerbatimArguments: true }, cb);
-    } else {
-      execFile(file, ['--version'], opts, cb);
-    }
-  });
+export async function defaultExec(file) {
+  const r = await spawnHarness({ path: file, args: ['--version'], cwd: process.cwd(), stdin: null, timeoutMs: 15000 });
+  if (r.killed || r.code !== 0) throw new Error(`--version failed for ${file}`);
+  return r.stdout || r.stderr;
 }
 
 export async function detectHarnesses({ which = defaultWhich, exec = defaultExec } = {}) {

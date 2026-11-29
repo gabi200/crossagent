@@ -16,7 +16,7 @@ export function spawnHarness({ path: file, args = [], cwd, stdin = null, timeout
   return new Promise((resolve, reject) => {
     let cmd = file;
     let argv = args;
-    const opts = { cwd, shell: false, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] };
+    const opts = { cwd, shell: false, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'], detached: process.platform !== 'win32' };
     if (process.platform === 'win32' && /\.(cmd|bat)$/i.test(file)) {
       cmd = process.env.ComSpec || 'cmd.exe';
       const line = [`"${file}"`, ...args.map(quoteForCmd)].join(' ');
@@ -42,7 +42,7 @@ export function spawnHarness({ path: file, args = [], cwd, stdin = null, timeout
         if (process.platform === 'win32') {
           spawn('taskkill', ['/pid', String(child.pid), '/t', '/f'], { windowsHide: true, stdio: 'ignore' });
         } else {
-          child.kill('SIGKILL');
+          try { process.kill(-child.pid, 'SIGKILL'); } catch { child.kill('SIGKILL'); }
         }
       }, timeoutMs);
     }

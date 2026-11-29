@@ -48,3 +48,11 @@ test('timeout kills the process and sets killed', async () => {
   });
   assert.equal(r.killed, true);
 });
+
+test('timeout kills a grandchild holding the pipes', async () => {
+  const code = "require('child_process').spawn(process.execPath,['-e','setInterval(()=>{},1000)'],{stdio:'inherit'});setInterval(()=>{},1000)";
+  const t0 = Date.now();
+  const r = await spawnHarness({ path: process.execPath, args: ['-e', code], cwd: process.cwd(), stdin: null, timeoutMs: 500 });
+  assert.equal(r.killed, true);
+  assert.ok(Date.now() - t0 < 8000);
+});
