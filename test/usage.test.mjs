@@ -109,3 +109,32 @@ test('corrupt usage.json recovers', () => {
   assert.ok(fs.readdirSync(home).some(f => f.startsWith('usage.json.corrupt-')));
   assert.equal(providerStatus('google', { ...cfg, google_daily_cap: 100 }, { env, now: T }).percent, 1);
 });
+
+function makeStale(home) {
+  const lock = path.join(home, 'usage.json.lock');
+  fs.writeFileSync(lock, '');
+  const old = new Date(Date.now() - 60000);
+  fs.utimesSync(lock, old, old);
+}
+
+test('stale lock is stolen', () => {
+  const { home, env } = setup();
+  makeStale(home);
+  recordRun('google', {}, { env, now: T });
+  assert.equal(providerStatus('google', { ...cfg, google_daily_cap: 100 }, { env, now: T }).percent, 1);
+  assert.equal(fs.existsSync(path.join(home, 'usage.json.lock')), false);
+});
+
+test('workers racing on a stale lock lose nothing', async () => {
+  const { home, env } = setup();
+  makeStale(home);
+  const worker = path.join(home, 'worker.mjs');
+  fs.writeFileSync(worker, `import { recordRun } from ${JSON.stringify(pathToFileURL(USAGE).href)};
+for (let i = 0; i < 5; i++) recordRun('google', {}, { now: ${T} });
+process.exit(0);`);
+  await Promise.all([1, 2, 3, 4, 5, 6].map(() => new Promise((res, rej) => {
+    const c = fork(worker, [], { env });
+    c.on('exit', code => (code === 0 ? res() : rej(new Error('worker exit ' + code))));
+  })));
+  assert.equal(providerStatus('google', { ...cfg, google_daily_cap: 100 }, { env, now: T }).percent, 30);
+});

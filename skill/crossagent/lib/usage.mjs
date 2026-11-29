@@ -16,6 +16,31 @@ function sleepSync(ms) {
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 }
 
+// Removing a stale lock is serialized by a second short-lived lock, and the age is
+// re-checked while holding it, so a waiter can never delete a lock another waiter just took.
+function stealStale(lock) {
+  const guard = `${lock}.steal`;
+  let fd;
+  try {
+    fd = fs.openSync(guard, 'wx');
+  } catch {
+    try {
+      if (Date.now() - fs.statSync(guard).mtimeMs > LOCK_STALE_MS) fs.unlinkSync(guard);
+    } catch { /* guard gone */ }
+    return false;
+  }
+  try {
+    fs.closeSync(fd);
+    if (Date.now() - fs.statSync(lock).mtimeMs <= LOCK_STALE_MS) return false;
+    fs.unlinkSync(lock);
+    return true;
+  } catch {
+    return false;
+  } finally {
+    try { fs.unlinkSync(guard); } catch { /* already gone */ }
+  }
+}
+
 function withLock(file, fn) {
   const lock = `${file}.lock`;
   fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -26,12 +51,7 @@ function withLock(file, fn) {
       break;
     } catch (e) {
       if (e.code !== 'EEXIST' && e.code !== 'EPERM' && e.code !== 'EACCES') throw e;
-      try {
-        if (Date.now() - fs.statSync(lock).mtimeMs > LOCK_STALE_MS) {
-          fs.unlinkSync(lock);
-          continue;
-        }
-      } catch { /* lock vanished or is being replaced; retry */ }
+      if (stealStale(lock)) continue;
       if (Date.now() - start > LOCK_TIMEOUT_MS) throw new Error(`timed out waiting for ${lock}`);
       sleepSync(LOCK_RETRY_MS);
     }
