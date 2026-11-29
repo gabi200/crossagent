@@ -29,7 +29,7 @@ const log = () => { if (logFile) fs.appendFileSync(logFile, JSON.stringify(entry
 
 const pm = /Keep `(.+?)` current/.exec(task);
 if (progress && pm) {
-  fs.writeFileSync(pm[1], '## Done\n- step one\n\n## Doing\n- step two\n\n## Next\n- step three\n');
+  fs.writeFileSync(pm[1], `## Done\n- step one (${task.split(/\r?\n/)[0]})\n\n## Doing\n- step two\n\n## Next\n- step three\n`);
 }
 
 function finish() {

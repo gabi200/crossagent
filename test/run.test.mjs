@@ -89,12 +89,12 @@ test('ok run writes output and meta, status done', async () => {
   const runDir = path.join(s.dir, '.crossagent', 'runs', rec.runId);
   const task = fs.readFileSync(path.join(runDir, 'task.md'), 'utf8');
   assert.match(task, /Do the thing/);
-  assert.ok(task.includes(path.join(s.dir, '.crossagent-progress.md')));
+  assert.ok(task.includes(path.join(s.dir, `.crossagent-progress-${rec.runId}.md`)));
   assert.match(task, /Done/);
   assert.match(task, /Doing/);
   assert.match(task, /Next/);
   assert.match(fs.readFileSync(path.join(runDir, 'progress.md'), 'utf8'), /step one/);
-  assert.equal(fs.existsSync(path.join(s.dir, '.crossagent-progress.md')), false);
+  assert.equal(fs.existsSync(path.join(s.dir, `.crossagent-progress-${rec.runId}.md`)), false);
   const meta = JSON.parse(fs.readFileSync(path.join(runDir, 'meta.json'), 'utf8'));
   assert.equal(meta.status, 'done');
   assert.equal(meta.runId, rec.runId);
@@ -125,7 +125,7 @@ test('limit reroutes to next model with handoff', async () => {
   assert.match(calls[1].task, /# Handoff:/);
   assert.match(calls[1].task, /Build it/);
   assert.match(calls[1].task, /step one/);
-  assert.match(calls[1].task, /progress\.md/);
+  assert.ok(calls[1].task.includes(path.join(s.dir, `.crossagent-progress-${rec.runId}.md`)));
   const st = providerStatus('anthropic', loadConfig(s.dir, s.env), { env: s.env });
   assert.equal(st.exhausted, true);
   assert.ok(st.resetsAt > Date.now() + 3000 * 1000);
@@ -273,7 +273,7 @@ test('worktree run in a repo subfolder: cwd is the subfolder, progress read from
   const calls = readLog(s.log);
   assert.equal(fs.realpathSync(calls[0].cwd), fs.realpathSync(path.join(rec.worktree, 'pkg')));
   assert.match(calls[1].task, /step one/);
-  assert.ok(calls[0].task.includes(path.join(rec.worktree, 'pkg', '.crossagent-progress.md')));
+  assert.ok(calls[0].task.includes(path.join(rec.worktree, 'pkg', `.crossagent-progress-${rec.runId}.md`)));
   assert.match(rec.worktreeBase, /^[0-9a-f]{40}$/);
   assert.match(fs.readFileSync(path.join(proj, '.crossagent', 'runs', rec.runId, 'progress.md'), 'utf8'), /step one/);
 });
@@ -363,4 +363,22 @@ test('markLiveRunsInterrupted marks live runs failed and interrupted in meta.jso
   });
   assert.deepEqual(seen, { status: 'failed', interrupted: true, ended: true });
   assert.equal(rec.interrupted, true);
+});
+
+test('concurrent read-only runs in the same dir keep separate progress files', async () => {
+  const s = setup({ repo: true });
+  const deps = { env: s.env, routing: ROUTING, adapters: fakeAdapters(s.log, {}, ['--progress', '--sleep', '400']) };
+  const [r1, r2] = await Promise.all([
+    runTask({ projectDir: s.dir, taskText: 'task-alpha', type: 'coding', deps }),
+    runTask({ projectDir: s.dir, taskText: 'task-beta', type: 'coding', deps }),
+  ]);
+  const calls = readLog(s.log);
+  const t = (c) => /Keep `(.+?)` current/.exec(c.task)[1];
+  assert.notEqual(t(calls[0]), t(calls[1]));
+  for (const [rec, name] of [[r1, 'task-alpha'], [r2, 'task-beta']]) {
+    assert.equal(rec.status, 'done');
+    assert.equal(fs.readFileSync(path.join(s.dir, '.crossagent', 'runs', rec.runId, 'progress.md'), 'utf8').includes(`step one (${name})`), true);
+    assert.equal(fs.existsSync(path.join(s.dir, `.crossagent-progress-${rec.runId}.md`)), false);
+  }
+  assert.equal(git(s.dir, 'status', '--porcelain'), '');
 });

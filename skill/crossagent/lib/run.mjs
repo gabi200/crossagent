@@ -18,7 +18,7 @@ const POLL_MS = 30000;
 const LOCK_WAIT_MS = 30 * 60 * 1000;
 const LOCK_RETRY_MS = 500;
 const GUARD_STALE_MS = 5000;
-const PROGRESS_NAME = '.crossagent-progress.md';
+const progressName = (runId) => `.crossagent-progress-${runId}.md`;
 const OUTPUT_TAIL_LINES = 60;
 
 // ---- live children and signal cleanup (detached harness groups would otherwise outlive Ctrl-C)
@@ -244,7 +244,7 @@ export async function runTask({ projectDir, taskText, type, tier = 1, modelKey =
     }
     // R10: the progress file lives in the run's cwd (harness sandboxes may refuse writes outside it)
     // and is copied into the run folder after every attempt.
-    progressFile = path.join(cwd, PROGRESS_NAME);
+    progressFile = path.join(cwd, progressName(runId));
     writeTask(taskFile, taskText, progressFile);
     save();
 

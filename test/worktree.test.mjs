@@ -90,6 +90,6 @@ test('createWorktree from a repo subfolder returns the matching cwd inside the w
 test('the cwd progress file is git-excluded in the worktree', () => {
   const dir = makeRepo();
   const wt = createWorktree(dir, 'r1');
-  fs.writeFileSync(path.join(wt.cwd, '.crossagent-progress.md'), 'p\n');
+  fs.writeFileSync(path.join(wt.cwd, '.crossagent-progress-r1.md'), 'p\n');
   assert.equal(worktreeDiff(wt.path, wt.base), '');
 });
