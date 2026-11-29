@@ -12,6 +12,7 @@ export const DEFAULTS = {
   deepseek_run_cap_usd: 0.5,
   max_reroutes: 2,
   cooldown_minutes: 60,
+  run_timeout_minutes: 60,
   permissions: 'edit',
 };
 

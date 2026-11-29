@@ -57,3 +57,39 @@ test('removeWorktree removes the checkout, keeps the branch unless asked', () =>
   removeWorktree(dir, 'r2', { deleteBranch: true });
   assert.equal(git(dir, 'branch', '--list', 'crossagent/r2').trim(), '');
 });
+
+test('worktreeDiff against the recorded base includes commits made in the worktree', () => {
+  const dir = makeRepo();
+  const wt = createWorktree(dir, 'r1');
+  assert.match(wt.base, /^[0-9a-f]{40}$/);
+  fs.writeFileSync(path.join(wt.path, 'committed.txt'), 'c\n');
+  git(wt.path, 'add', 'committed.txt');
+  git(wt.path, '-c', 'user.email=t@example.com', '-c', 'user.name=t', '-c', 'commit.gpgsign=false', 'commit', '-q', '-m', 'sub');
+  fs.writeFileSync(path.join(wt.path, 'loose.txt'), 'l\n');
+  const d = worktreeDiff(wt.path, wt.base);
+  assert.match(d, /committed\.txt/);
+  assert.match(d, /loose\.txt/);
+  assert.doesNotMatch(worktreeDiff(wt.path), /committed\.txt/);
+});
+
+test('createWorktree from a repo subfolder returns the matching cwd inside the worktree', () => {
+  const dir = makeRepo();
+  fs.mkdirSync(path.join(dir, 'pkg'));
+  fs.writeFileSync(path.join(dir, 'pkg', 'a.txt'), 'a\n');
+  git(dir, 'add', '.');
+  git(dir, '-c', 'user.email=t@example.com', '-c', 'user.name=t', '-c', 'commit.gpgsign=false', 'commit', '-q', '-m', 'pkg');
+  const proj = path.join(dir, 'pkg');
+  const wt = createWorktree(proj, 'r1');
+  assert.equal(path.resolve(wt.path), path.resolve(proj, '.crossagent', 'worktrees', 'r1'));
+  assert.equal(path.resolve(wt.cwd), path.resolve(wt.path, 'pkg'));
+  assert.ok(fs.existsSync(path.join(wt.cwd, 'a.txt')));
+  assert.equal(git(dir, 'status', '--porcelain'), '');
+  assert.equal(path.resolve(createWorktree(dir, 'r2').cwd), path.resolve(dir, '.crossagent', 'worktrees', 'r2'));
+});
+
+test('the cwd progress file is git-excluded in the worktree', () => {
+  const dir = makeRepo();
+  const wt = createWorktree(dir, 'r1');
+  fs.writeFileSync(path.join(wt.cwd, '.crossagent-progress.md'), 'p\n');
+  assert.equal(worktreeDiff(wt.path, wt.base), '');
+});

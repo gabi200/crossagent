@@ -22,6 +22,7 @@ test('defaults apply when no files', () => {
   assert.equal(c.warn_at, 80);
   assert.equal(c.handoff_at, 95);
   assert.equal(c.permissions, 'edit');
+  assert.equal(c.run_timeout_minutes, 60);
 });
 
 test('project overrides global overrides defaults', () => {

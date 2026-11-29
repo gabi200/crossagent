@@ -3,7 +3,8 @@
 // real claude adapter can parse them.
 // Options (argv overrides env): --mode|FAKE_MODE ok|limit|auth|slow, --progress|FAKE_PROGRESS=1,
 // --log <file> (JSON lines: mode, model, cwd, task, start, end), --sleep <ms>, --write <file in cwd>.
-// The task file is read from the fixed prompt after -p ("Read the task in <file> and do it.").
+// The task file is read from the fixed prompt after -p ("Read the task in <file> and do it.");
+// the progress file path is read from the task footer ("Keep `<file>` current").
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -26,8 +27,9 @@ const task = taskFile ? fs.readFileSync(taskFile, 'utf8') : '';
 const entry = { mode, model, cwd: process.cwd(), task, start: Date.now(), end: null, pid: process.pid };
 const log = () => { if (logFile) fs.appendFileSync(logFile, JSON.stringify(entry) + '\n'); };
 
-if (progress && taskFile) {
-  fs.writeFileSync(path.join(path.dirname(taskFile), 'progress.md'), '## Done\n- step one\n\n## Doing\n- step two\n\n## Next\n- step three\n');
+const pm = /Keep `(.+?)` current/.exec(task);
+if (progress && pm) {
+  fs.writeFileSync(pm[1], '## Done\n- step one\n\n## Doing\n- step two\n\n## Next\n- step three\n');
 }
 
 function finish() {

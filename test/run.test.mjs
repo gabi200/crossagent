@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { runTask, listRuns, killLiveChildren, liveChildCount } from '../skill/crossagent/lib/run.mjs';
+import { runTask, listRuns, killLiveChildren, liveChildCount, markLiveRunsInterrupted } from '../skill/crossagent/lib/run.mjs';
 import { spawnHarness } from '../skill/crossagent/lib/spawn.mjs';
 import { ADAPTERS } from '../skill/crossagent/lib/harnesses/index.mjs';
 import { recordRun, setExact, providerStatus } from '../skill/crossagent/lib/usage.mjs';
@@ -89,11 +89,12 @@ test('ok run writes output and meta, status done', async () => {
   const runDir = path.join(s.dir, '.crossagent', 'runs', rec.runId);
   const task = fs.readFileSync(path.join(runDir, 'task.md'), 'utf8');
   assert.match(task, /Do the thing/);
-  assert.ok(task.includes(path.join(runDir, 'progress.md')));
+  assert.ok(task.includes(path.join(s.dir, '.crossagent-progress.md')));
   assert.match(task, /Done/);
   assert.match(task, /Doing/);
   assert.match(task, /Next/);
-  assert.ok(fs.existsSync(path.join(runDir, 'progress.md')));
+  assert.match(fs.readFileSync(path.join(runDir, 'progress.md'), 'utf8'), /step one/);
+  assert.equal(fs.existsSync(path.join(s.dir, '.crossagent-progress.md')), false);
   const meta = JSON.parse(fs.readFileSync(path.join(runDir, 'meta.json'), 'utf8'));
   assert.equal(meta.status, 'done');
   assert.equal(meta.runId, rec.runId);
@@ -254,4 +255,112 @@ test('killLiveChildren kills running harnesses and signal handlers are removed a
   assert.equal(rec.status, 'failed');
   assert.equal(process.listenerCount('SIGINT'), base);
   assert.equal(liveChildCount(), 0);
+});
+
+test('worktree run in a repo subfolder: cwd is the subfolder, progress read from cwd, base recorded', async () => {
+  const s = setup({ repo: true });
+  const proj = path.join(s.dir, 'pkg');
+  fs.mkdirSync(path.join(proj, '.crossagent'), { recursive: true });
+  for (const f of ['harnesses.json', 'config.json']) fs.copyFileSync(path.join(s.dir, '.crossagent', f), path.join(proj, '.crossagent', f));
+  fs.writeFileSync(path.join(proj, 'a.txt'), 'a\n');
+  git(s.dir, 'add', '.');
+  git(s.dir, '-c', 'user.email=t@example.com', '-c', 'user.name=t', '-c', 'commit.gpgsign=false', 'commit', '-q', '-m', 'pkg');
+  const rec = await runTask({
+    projectDir: proj, taskText: 'Build', type: 'coding', writes: true,
+    deps: { env: s.env, routing: ROUTING, adapters: fakeAdapters(s.log, { 'a-id': 'limit' }, ['--progress', '--write', 'out.txt']) },
+  });
+  assert.equal(rec.status, 'done');
+  const calls = readLog(s.log);
+  assert.equal(fs.realpathSync(calls[0].cwd), fs.realpathSync(path.join(rec.worktree, 'pkg')));
+  assert.match(calls[1].task, /step one/);
+  assert.ok(calls[0].task.includes(path.join(rec.worktree, 'pkg', '.crossagent-progress.md')));
+  assert.match(rec.worktreeBase, /^[0-9a-f]{40}$/);
+  assert.match(fs.readFileSync(path.join(proj, '.crossagent', 'runs', rec.runId, 'progress.md'), 'utf8'), /step one/);
+});
+
+test('write-lock wait times out with a stale lock and a stuck steal guard', async () => {
+  const s = setup();
+  const state = path.join(s.dir, '.crossagent');
+  const dead = spawnSync(process.execPath, ['-e', '']).pid;
+  fs.writeFileSync(path.join(state, 'write.lock'), String(dead));
+  const guard = path.join(state, 'write.lock.steal');
+  fs.mkdirSync(guard); // a directory cannot be unlinked, so the guard stays stuck
+  const old = new Date(Date.now() - 60000);
+  fs.utimesSync(guard, old, old);
+  const t0 = Date.now();
+  const rec = await runTask({
+    projectDir: s.dir, taskText: 't', type: 'coding', writes: true,
+    deps: { env: s.env, routing: ROUTING, adapters: fakeAdapters(s.log), lockTimeoutMs: 300, lockRetryMs: 20 },
+  });
+  assert.ok(Date.now() - t0 < 5000);
+  assert.equal(rec.status, 'failed');
+  assert.match(rec.error, /timed out/);
+  assert.equal(readLog(s.log).length, 0);
+});
+
+test('stale write lock with a dead owner is taken over', async () => {
+  const s = setup();
+  const dead = spawnSync(process.execPath, ['-e', '']).pid;
+  fs.writeFileSync(path.join(s.dir, '.crossagent', 'write.lock'), String(dead));
+  const rec = await runTask({
+    projectDir: s.dir, taskText: 't', type: 'coding', writes: true,
+    deps: { env: s.env, routing: ROUTING, adapters: fakeAdapters(s.log), lockTimeoutMs: 2000, lockRetryMs: 20 },
+  });
+  assert.equal(rec.status, 'done');
+});
+
+test('ineligible pinned model logs a warning and falls back to the type route', async () => {
+  const s = setup({ config: { allowed_models: ['g-model'] } });
+  const rec = await runTask({
+    projectDir: s.dir, taskText: 't', type: 'coding', modelKey: 'a-model',
+    deps: { env: s.env, routing: ROUTING, adapters: fakeAdapters(s.log) },
+  });
+  assert.equal(rec.status, 'done');
+  assert.equal(rec.modelKey, 'g-model');
+  assert.match(logMd(s.dir), /a-model[^\n]*not in allowed_models/);
+});
+
+test('pinned eligible model is used ahead of the type order', async () => {
+  const s = setup();
+  const rec = await runTask({
+    projectDir: s.dir, taskText: 't', type: 'coding', modelKey: 'd-model',
+    deps: { env: s.env, routing: ROUTING, adapters: fakeAdapters(s.log) },
+  });
+  assert.equal(rec.modelKey, 'd-model');
+});
+
+test('run timeout is treated as stopped and reroutes with a handoff', async () => {
+  const s = setup({ config: { run_timeout_minutes: 0.005 } });
+  const t0 = Date.now();
+  const rec = await runTask({
+    projectDir: s.dir, taskText: 'Long job', type: 'coding',
+    deps: { env: s.env, routing: ROUTING, adapters: fakeAdapters(s.log, { 'a-id': 'slow' }) },
+  });
+  assert.ok(Date.now() - t0 < 20000);
+  assert.equal(rec.status, 'done');
+  assert.deepEqual(rec.attempts.map((a) => [a.modelKey, a.outcome]), [['a-model', 'stopped'], ['g-model', 'ok']]);
+  assert.ok(fs.existsSync(rec.handoffFile));
+});
+
+test('markLiveRunsInterrupted marks live runs failed and interrupted in meta.json', async () => {
+  const s = setup();
+  let seen = null;
+  const spawnSpy = (o) => spawnHarness({
+    ...o,
+    onSpawn(child) {
+      o.onSpawn(child);
+      setTimeout(() => {
+        markLiveRunsInterrupted();
+        const [m] = listRuns(s.dir);
+        seen = { status: m.status, interrupted: m.interrupted, ended: typeof m.endedAt === 'number' };
+        killLiveChildren();
+      }, 200);
+    },
+  });
+  const rec = await runTask({
+    projectDir: s.dir, taskText: 'Long job', type: 'coding',
+    deps: { env: s.env, routing: ROUTING, adapters: fakeAdapters(s.log, { 'a-id': 'slow' }), spawnHarness: spawnSpy },
+  });
+  assert.deepEqual(seen, { status: 'failed', interrupted: true, ended: true });
+  assert.equal(rec.interrupted, true);
 });
