@@ -1,0 +1,127 @@
+{
+  "updated": "2026-11-29",
+  "models": {
+    "claude-haiku-5.5": {
+      "provider": "anthropic",
+      "tier": 1,
+      "harnesses": {
+        "claude": "claude-haiku-5-5"
+      },
+      "evidence": "Cheap/fast Claude tier; spec §7"
+    },
+    "claude-sonnet-5.5": {
+      "provider": "anthropic",
+      "tier": 2,
+      "harnesses": {
+        "claude": "claude-sonnet-5-5"
+      },
+      "evidence": "Default coding workhorse; spec §7"
+    },
+    "claude-opus-5.5": {
+      "provider": "anthropic",
+      "tier": 3,
+      "harnesses": {
+        "claude": "claude-opus-5-5"
+      },
+      "evidence": "Strongest Claude; spec §7"
+    },
+    "gemini-4-hydrogen": {
+      "provider": "google",
+      "tier": 1,
+      "harnesses": {
+        "gemini": "gemini-4-hydrogen",
+        "agy": "gemini-4-hydrogen"
+      },
+      "evidence": "Fastest/cheapest Gemini 4 (AA index 54, secondary sources; bito.ai comparison)",
+      "id_unverified": true
+    },
+    "gemini-4-neon": {
+      "provider": "google",
+      "tier": 3,
+      "harnesses": {
+        "gemini": "gemini-4-neon",
+        "agy": "gemini-4-neon"
+      },
+      "evidence": "Best-scoring all-rounder (AA index 61; bito.ai comparison)",
+      "id_unverified": true
+    },
+    "gemini-4-carbon": {
+      "provider": "google",
+      "tier": 3,
+      "harnesses": {
+        "gemini": "gemini-4-carbon",
+        "agy": "gemini-4-carbon"
+      },
+      "evidence": "Strongest on long-horizon multi-step, very slow (AA index 60; bito.ai comparison)",
+      "id_unverified": true
+    },
+    "deepseek-4.1-flash": {
+      "provider": "deepseek",
+      "tier": 1,
+      "harnesses": {
+        "opencode": "deepseek/deepseek-4.1-flash"
+      },
+      "evidence": "Cheap/fast; no trustworthy benchmarks found",
+      "id_unverified": true
+    },
+    "deepseek-v4-pro": {
+      "provider": "deepseek",
+      "tier": 2,
+      "harnesses": {
+        "opencode": "deepseek/deepseek-v4-pro"
+      },
+      "evidence": "Strong agentic/coding numbers (self-reported) at very low cost",
+      "id_unverified": true
+    },
+    "gpt-codex": {
+      "provider": "openai",
+      "tier": 3,
+      "harnesses": {
+        "codex": "gpt-codex"
+      },
+      "evidence": "Placeholder key; real GPT keys set from detect output in Task 10",
+      "id_unverified": true
+    }
+  },
+  "types": {
+    "simple": [
+      "deepseek-4.1-flash",
+      "claude-haiku-5.5",
+      "gemini-4-hydrogen"
+    ],
+    "coding": [
+      "claude-sonnet-5.5",
+      "deepseek-v4-pro",
+      "gemini-4-neon"
+    ],
+    "reasoning": [
+      "claude-opus-5.5",
+      "gemini-4-neon",
+      "deepseek-v4-pro"
+    ],
+    "long_horizon": [
+      "gemini-4-carbon",
+      "claude-opus-5.5",
+      "gemini-4-neon"
+    ],
+    "creative": [
+      "gemini-4-neon",
+      "claude-opus-5.5",
+      "gemini-4-hydrogen"
+    ],
+    "review": [
+      "claude-opus-5.5",
+      "gemini-4-neon",
+      "gpt-codex",
+      "deepseek-v4-pro",
+      "claude-sonnet-5.5",
+      "gemini-4-carbon"
+    ],
+    "brainstorm": [
+      "claude-opus-5.5",
+      "gemini-4-neon",
+      "gpt-codex",
+      "deepseek-v4-pro"
+    ]
+  }
+}
