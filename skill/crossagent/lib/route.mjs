@@ -26,7 +26,7 @@ export function route({ type, tier = 1, excludeProvider = null, excludeModels = 
   return same ? { ...same, degraded: true } : null;
 }
 
-export function pickBrainstormSeats({ n = 4, routing, config, status = {}, installedHarnesses = [] }) {
+export function pickBrainstormSeats({ n = 2, routing, config, status = {}, installedHarnesses = [] }) {
   const ctx = { routing, config, status, installedHarnesses, tier: 1, excludeModels: [] };
   const seats = [];
   const providers = new Set();

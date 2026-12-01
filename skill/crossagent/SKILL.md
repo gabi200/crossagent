@@ -73,7 +73,7 @@ When a reviewer FAILs work, the author gets ONE rebuttal run. Then you rule. You
 
 ## Brainstorms
 
-When the user wants ideas from several models, follow [references/brainstorm.md](references/brainstorm.md): independent ideas first, then anonymised critique, then your ranked shortlist.
+When the user wants ideas from several models, follow [references/brainstorm.md](references/brainstorm.md). Use 2 seats from different providers unless the user asks for more. Independent ideas first, then anonymised critique, then your ranked shortlist.
 
 ## Degraded mode
 

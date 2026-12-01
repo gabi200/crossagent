@@ -28,7 +28,7 @@ export const USAGE = `usage: crossagent <command> [options]   (add --json for ma
   detect                                    find installed agent CLIs
   config get [key] | set <key> <json> [--global] | allow <model...> | deny <model...>
   route --type <t> [--tier n] [--exclude-provider p] [--exclude-model key...]
-  brainstorm-seats [--n 4]
+  brainstorm-seats [--n 2]
   run --task <file> --type <t> [--tier n] [--model key] [--exclude-provider p] [--exclude-model key...]
       [--writes] [--wait]          runs in the background and prints the runId; --wait blocks until it ends
   status [runId]                            poll a run: running, then done | failed | handed-off
@@ -185,7 +185,7 @@ const HANDLERS = {
   async 'brainstorm-seats'({ flags, cwd, env, emit, d }) {
     const config = loadConfig(cwd, env);
     const seats = pickBrainstormSeats({
-      n: intFlag(flags.n, 'n', 4), routing: d.loadRouting(), config, status: allStatus(config, { env }),
+      n: intFlag(flags.n, 'n', 2), routing: d.loadRouting(), config, status: allStatus(config, { env }),
       installedHarnesses: readHarnesses(cwd).map((h) => h.name),
     });
     emit({ seats }, seats.length ? seats.map((s) => `${s.modelKey} via ${s.harness}${s.degraded ? ' (degraded)' : ''}`).join('\n') : 'no eligible seats');

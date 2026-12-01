@@ -95,14 +95,21 @@ test('returns null when nothing eligible', () => {
 });
 
 test('brainstorm one seat per provider', () => {
-  const seats = pickBrainstormSeats({ ...base });
+  const seats = pickBrainstormSeats({ ...base, n: 4 });
   assert.equal(seats.length, 4);
   assert.equal(new Set(seats.map((s) => s.provider)).size, 4);
   assert.ok(seats.every((s) => !s.degraded));
 });
 
+test('brainstorm defaults to 2 seats from different providers', () => {
+  const seats = pickBrainstormSeats({ ...base });
+  assert.equal(seats.length, 2);
+  assert.equal(new Set(seats.map((s) => s.provider)).size, 2);
+  assert.ok(seats.every((s) => !s.degraded));
+});
+
 test('brainstorm fills degraded seats', () => {
-  const seats = pickBrainstormSeats({ ...base, config: cfg(['claude-opus-5.5', 'claude-sonnet-5.5', 'gemini-4-neon', 'gemini-4-carbon']) });
+  const seats = pickBrainstormSeats({ ...base, n: 4, config: cfg(['claude-opus-5.5', 'claude-sonnet-5.5', 'gemini-4-neon', 'gemini-4-carbon']) });
   assert.equal(seats.length, 4);
   assert.ok(seats.filter((s) => s.degraded).length >= 2);
   assert.equal(new Set(seats.map((s) => s.modelKey)).size, 4);
