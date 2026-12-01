@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { loadConfig, saveConfig } from './config.mjs';
+import { loadConfig, saveConfig, readScopeConfig, GLOBAL_ONLY } from './config.mjs';
 import { stateDir } from './paths.mjs';
 import { readJson, writeJsonAtomic } from './fsutil.mjs';
 import { loadRouting } from './models.mjs';
@@ -149,6 +149,9 @@ const HANDLERS = {
       need(args[1], 'config set needs <key> <json-value>');
       let value;
       try { value = JSON.parse(args[1]); } catch { value = args[1]; }
+      if (scope === 'project' && GLOBAL_ONLY.includes(key.split('.')[0])) {
+        throw new UsageError(`${key.split('.')[0]} is global-only: use config set --global`);
+      }
       saveConfig(cwd, nest(key, value), scope, env);
       return emit({ key, value, scope }, `${key} = ${JSON.stringify(value)} (${scope})`);
     }
@@ -157,7 +160,8 @@ const HANDLERS = {
       const known = d.loadRouting().models;
       const bad = args.filter((k) => !known[k]);
       if (bad.length) throw new Error(`not in the routing table: ${bad.join(', ')}`);
-      const cur = loadConfig(cwd, env).allowed_models;
+      // Edit the list stored in this scope, so a project allow/deny never copies the global list in.
+      const cur = readScopeConfig(cwd, scope, env).allowed_models ?? config.allowed_models;
       const next = sub === 'allow' ? [...new Set([...cur, ...args])] : cur.filter((k) => !args.includes(k));
       saveConfig(cwd, { allowed_models: next }, scope, env);
       return emit({ allowed_models: next, scope }, `allowed_models: ${next.join(', ') || '(none)'}`);

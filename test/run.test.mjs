@@ -9,7 +9,7 @@ import { runTask, listRuns, killLiveChildren, liveChildCount, markLiveRunsInterr
 import { spawnHarness } from '../skill/crossagent/lib/spawn.mjs';
 import { ADAPTERS } from '../skill/crossagent/lib/harnesses/index.mjs';
 import { recordRun, setExact, providerStatus } from '../skill/crossagent/lib/usage.mjs';
-import { loadConfig } from '../skill/crossagent/lib/config.mjs';
+import { loadConfig, GLOBAL_ONLY } from '../skill/crossagent/lib/config.mjs';
 import { worktreeDiff } from '../skill/crossagent/lib/worktree.mjs';
 
 const FAKE = fileURLToPath(new URL('./fixtures/fakecli.mjs', import.meta.url));
@@ -38,8 +38,12 @@ function setup({ repo = false, config = {} } = {}) {
   fs.mkdirSync(state, { recursive: true });
   fs.writeFileSync(path.join(state, 'harnesses.json'),
     JSON.stringify(HARNESSES.map((name) => ({ name, path: process.execPath, version: 'fake' }))));
+  // Global-only keys are ignored in the project config, so they go in the home config.
+  const globalPart = Object.fromEntries(Object.entries(config).filter(([k]) => GLOBAL_ONLY.includes(k)));
+  const projectPart = Object.fromEntries(Object.entries(config).filter(([k]) => !GLOBAL_ONLY.includes(k)));
+  fs.writeFileSync(path.join(home, 'config.json'), JSON.stringify(globalPart));
   fs.writeFileSync(path.join(state, 'config.json'),
-    JSON.stringify({ allowed_models: Object.keys(ROUTING.models), ...config }));
+    JSON.stringify({ allowed_models: Object.keys(ROUTING.models), ...projectPart }));
   if (repo) {
     git(dir, 'init', '-q');
     fs.writeFileSync(path.join(dir, 'README.md'), 'hello\n');

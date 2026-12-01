@@ -62,7 +62,10 @@ test('config set/get/allow/deny', async () => {
   const t = setup();
   assert.equal((await t.run('config', 'set', 'warn_at', '70')).code, 0);
   assert.equal(JSON.parse((await t.run('config', 'get', '--json')).out).config.warn_at, 70);
-  assert.equal((await t.run('config', 'set', 'deepseek_budget.amount_usd', '5')).code, 0);
+  const refused = await t.run('config', 'set', 'deepseek_budget.amount_usd', '5');
+  assert.equal(refused.code, 1);
+  assert.match(refused.err, /global-only/);
+  assert.equal((await t.run('config', 'set', 'deepseek_budget.amount_usd', '5', '--global')).code, 0);
   assert.equal(JSON.parse((await t.run('config', 'get', 'deepseek_budget', '--json')).out).value.amount_usd, 5);
   assert.equal((await t.run('config', 'set', 'chain_command', '"echo hi"', '--global')).code, 0);
   assert.equal(JSON.parse(fs.readFileSync(path.join(t.env.CROSSAGENT_HOME, 'config.json'), 'utf8')).chain_command, 'echo hi');
