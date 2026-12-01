@@ -5,12 +5,12 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { runTask, listRuns, killLiveChildren, liveChildCount, markLiveRunsInterrupted } from '../skill/crossagent/lib/run.mjs';
-import { spawnHarness } from '../skill/crossagent/lib/spawn.mjs';
-import { ADAPTERS } from '../skill/crossagent/lib/harnesses/index.mjs';
-import { recordRun, setExact, providerStatus } from '../skill/crossagent/lib/usage.mjs';
-import { loadConfig, GLOBAL_ONLY } from '../skill/crossagent/lib/config.mjs';
-import { worktreeDiff } from '../skill/crossagent/lib/worktree.mjs';
+import { runTask, listRuns, killLiveChildren, liveChildCount, markLiveRunsInterrupted } from '../skills/crossagent/lib/run.mjs';
+import { spawnHarness } from '../skills/crossagent/lib/spawn.mjs';
+import { ADAPTERS } from '../skills/crossagent/lib/harnesses/index.mjs';
+import { recordRun, setExact, providerStatus } from '../skills/crossagent/lib/usage.mjs';
+import { loadConfig, GLOBAL_ONLY } from '../skills/crossagent/lib/config.mjs';
+import { worktreeDiff } from '../skills/crossagent/lib/worktree.mjs';
 
 const FAKE = fileURLToPath(new URL('./fixtures/fakecli.mjs', import.meta.url));
 const HARNESSES = ['claude', 'gemini', 'agy', 'codex', 'opencode'];

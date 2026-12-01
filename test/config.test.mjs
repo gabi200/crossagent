@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { loadConfig, saveConfig, readScopeConfig, GLOBAL_ONLY } from '../skill/crossagent/lib/config.mjs';
+import { loadConfig, saveConfig, readScopeConfig, GLOBAL_ONLY } from '../skills/crossagent/lib/config.mjs';
 
 function setup() {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'ca-home-'));

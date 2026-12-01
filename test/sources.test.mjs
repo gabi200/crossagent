@@ -5,10 +5,10 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { readCodexRateLimits, syncCodex } from '../skill/crossagent/lib/sources/codex.mjs';
-import { fetchDeepseekBalance } from '../skill/crossagent/lib/sources/deepseek.mjs';
+import { readCodexRateLimits, syncCodex } from '../skills/crossagent/lib/sources/codex.mjs';
+import { fetchDeepseekBalance } from '../skills/crossagent/lib/sources/deepseek.mjs';
 
-const FWD = fileURLToPath(new URL('../skill/crossagent/statusline/forward.mjs', import.meta.url));
+const FWD = fileURLToPath(new URL('../skills/crossagent/statusline/forward.mjs', import.meta.url));
 const FIX = (n) => fileURLToPath(new URL(`./fixtures/${n}`, import.meta.url));
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'ca-src-'));
 const usageOf = (home) => JSON.parse(fs.readFileSync(path.join(home, 'usage.json'), 'utf8')).providers;

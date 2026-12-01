@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { detectHarnesses, defaultWhich, writeHarnesses, readHarnesses } from '../skill/crossagent/lib/detect.mjs';
+import { detectHarnesses, defaultWhich, writeHarnesses, readHarnesses } from '../skills/crossagent/lib/detect.mjs';
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'ca-detect-'));
 
@@ -51,7 +51,7 @@ test('writeHarnesses/readHarnesses round-trip', () => {
 });
 
 test('defaultExec runs a .cmd shim in a path with spaces', { skip: process.platform !== 'win32' }, async () => {
-  const { defaultExec } = await import('../skill/crossagent/lib/detect.mjs');
+  const { defaultExec } = await import('../skills/crossagent/lib/detect.mjs');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ca sp ace-'));
   const shim = path.join(dir, 'v.cmd');
   fs.writeFileSync(shim, '@echo off\r\necho v9.9.9\r\n');

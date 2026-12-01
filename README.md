@@ -10,7 +10,7 @@ It does three things:
 
 Underneath, it tracks usage per provider, warns you at 80%, and hands work to another provider at 95% (both configurable) so a limit never loses work. Everything is resumable from files in `.crossagent/`.
 
-The skill is `skill/crossagent/`: `SKILL.md` and `references/` hold the instructions for the orchestrating model; `bin/crossagent.mjs` is a Node CLI that does the bookkeeping (detection, routing, usage, runs, handoffs, log).
+The skill is `skills/crossagent/`: `SKILL.md` and `references/` hold the instructions for the orchestrating model; `bin/crossagent.mjs` is a Node CLI that does the bookkeeping (detection, routing, usage, runs, handoffs, log).
 
 ## Requirements
 
@@ -26,15 +26,27 @@ The skill is `skill/crossagent/`: `SKILL.md` and `references/` hold the instruct
 
 Gemini CLI in headless mode refuses some Google plan tiers. In that case `agy` runs the Gemini models; the routing table prefers `agy` already. Models your plan does not offer are skipped automatically and logged; remove them with `config deny <key> --global`.
 
-Model choices and the evidence behind them: [skill/crossagent/references/models.md](skill/crossagent/references/models.md). The routing table is `skill/crossagent/routing.json`, editable.
+Model choices and the evidence behind them: [skills/crossagent/references/models.md](skills/crossagent/references/models.md). The routing table is `skills/crossagent/routing.json`, editable.
 
 ## Install
 
-From this repository:
+### With `npx skills` (recommended)
+
+Using the [skills CLI](https://github.com/vercel-labs/skills), no clone needed:
 
 ```
-node skill/crossagent/bin/crossagent.mjs install --dry-run
-node skill/crossagent/bin/crossagent.mjs install
+npx skills add gabi200/crossagent -g
+```
+
+`-g` installs for your user instead of the current project. The CLI asks which agents to install for; name them up front with `-a` (for example `-a claude-code -a codex`) and skip prompts with `-y`. It installs the whole skill folder, including the bundled CLI in `bin/` and `lib/`. Update later with `npx skills update crossagent`.
+
+### With the bundled installer
+
+From a clone of this repository:
+
+```
+node skills/crossagent/bin/crossagent.mjs install --dry-run
+node skills/crossagent/bin/crossagent.mjs install
 ```
 
 `--dry-run` prints where it would install without copying. `install` copies the skill folder into each harness's user skills directory. It installs for the harnesses `detect` found in the current directory, or for all of them if `detect` has not run. Pick harnesses with `--harness <name>` (repeatable). It never overwrites a folder whose `SKILL.md` is not crossagent's.
@@ -51,7 +63,7 @@ node skill/crossagent/bin/crossagent.mjs install
 
 ### Manual install
 
-Copy the whole `skill/crossagent` folder to the directory in the table above for each harness you use. Keep the folder name `crossagent`. Re-run `install` (or copy again) to update.
+Copy the whole `skills/crossagent` folder to the directory in the table above for each harness you use. Keep the folder name `crossagent`. Re-run `install` (or copy again) to update.
 
 ## Use
 
@@ -66,9 +78,9 @@ Then it decomposes the work, dispatches subagents (each `run` starts in the back
 You can run the CLI yourself:
 
 ```
-node skill/crossagent/bin/crossagent.mjs --help
-node skill/crossagent/bin/crossagent.mjs usage
-node skill/crossagent/bin/crossagent.mjs status
+node skills/crossagent/bin/crossagent.mjs --help
+node skills/crossagent/bin/crossagent.mjs usage
+node skills/crossagent/bin/crossagent.mjs status
 ```
 
 ## Usage tracking

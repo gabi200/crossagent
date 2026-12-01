@@ -6,7 +6,7 @@ import path from 'node:path';
 import {
   composeRunHandoff, writeRunHandoff, writeOrchestratorHandoff,
   readOrchestratorHandoff, appendLog,
-} from '../skill/crossagent/lib/handoff.mjs';
+} from '../skills/crossagent/lib/handoff.mjs';
 
 const base = {
   runId: 'r1', task: 'Build the thing', progress: '- [x] a\n- [ ] b',

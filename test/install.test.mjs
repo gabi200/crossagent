@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { installSkills, installStatusline, installTargets } from '../skill/crossagent/lib/install.mjs';
+import { installSkills, installStatusline, installTargets } from '../skills/crossagent/lib/install.mjs';
 
 const tmp = (p) => fs.mkdtempSync(path.join(os.tmpdir(), p));
 

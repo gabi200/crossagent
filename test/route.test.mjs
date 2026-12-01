@@ -2,8 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { route, pickBrainstormSeats } from '../skill/crossagent/lib/route.mjs';
-import { loadRouting } from '../skill/crossagent/lib/models.mjs';
+import { route, pickBrainstormSeats } from '../skills/crossagent/lib/route.mjs';
+import { loadRouting } from '../skills/crossagent/lib/models.mjs';
 
 const m = (provider, tier, harness) => ({ provider, tier, harnesses: { [harness]: `${provider}-id` } });
 const routing = {

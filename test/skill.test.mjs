@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { SUBCOMMANDS, USAGE } from '../skill/crossagent/lib/cli.mjs';
+import { SUBCOMMANDS, USAGE } from '../skills/crossagent/lib/cli.mjs';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
-const SKILL_DIR = path.join(ROOT, 'skill', 'crossagent');
+const SKILL_DIR = path.join(ROOT, 'skills', 'crossagent');
 const SKILL = path.join(SKILL_DIR, 'SKILL.md');
 const REFS = path.join(SKILL_DIR, 'references');
 const REQUIRED_REFS = ['setup.md', 'routing.md', 'crosscheck.md', 'brainstorm.md', 'handoff.md', 'models.md'];

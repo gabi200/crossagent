@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { isGitRepo, createWorktree, worktreeDiff, removeWorktree } from '../skill/crossagent/lib/worktree.mjs';
+import { isGitRepo, createWorktree, worktreeDiff, removeWorktree } from '../skills/crossagent/lib/worktree.mjs';
 
 const tmp = (p) => fs.mkdtempSync(path.join(os.tmpdir(), p));
 const git = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });

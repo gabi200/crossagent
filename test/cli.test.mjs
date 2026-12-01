@@ -4,8 +4,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { main, SUBCOMMANDS } from '../skill/crossagent/lib/cli.mjs';
-import { setExact, markExhausted } from '../skill/crossagent/lib/usage.mjs';
+import { main, SUBCOMMANDS } from '../skills/crossagent/lib/cli.mjs';
+import { setExact, markExhausted } from '../skills/crossagent/lib/usage.mjs';
 
 const tmp = (p) => fs.mkdtempSync(path.join(os.tmpdir(), p));
 

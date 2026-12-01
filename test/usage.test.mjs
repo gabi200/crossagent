@@ -5,9 +5,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { fork } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { recordRun, setExact, markExhausted, providerStatus, allStatus } from '../skill/crossagent/lib/usage.mjs';
+import { recordRun, setExact, markExhausted, providerStatus, allStatus } from '../skills/crossagent/lib/usage.mjs';
 
-const USAGE = fileURLToPath(new URL('../skill/crossagent/lib/usage.mjs', import.meta.url));
+const USAGE = fileURLToPath(new URL('../skills/crossagent/lib/usage.mjs', import.meta.url));
 const cfg = { warn_at: 80, handoff_at: 95, google_daily_cap: 1500, deepseek_budget: { amount_usd: null, period: 'month' }, cooldown_minutes: 60 };
 
 function setup() {

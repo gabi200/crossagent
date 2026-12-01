@@ -4,7 +4,7 @@ import { readFileSync, writeFileSync, mkdtempSync } from 'node:fs';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
-import { ADAPTERS, TASK_PROMPT } from '../skill/crossagent/lib/harnesses/index.mjs';
+import { ADAPTERS, TASK_PROMPT } from '../skills/crossagent/lib/harnesses/index.mjs';
 
 const FIX = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures', 'harnesses');
 const fx = (h, f) => readFileSync(path.join(FIX, h, f), 'utf8');
@@ -231,7 +231,7 @@ for (const h of Object.keys(ADAPTERS)) {
 }
 
 test('classify: auth beats model, model beats limit', async () => {
-  const { classify } = await import('../skill/crossagent/lib/harnesses/common.mjs');
+  const { classify } = await import('../skills/crossagent/lib/harnesses/common.mjs');
   assert.equal(classify('401 Unauthorized; model not found'), 'auth');
   assert.equal(classify('model_not_found (429 too many requests)'), 'model');
   assert.equal(classify('ProviderModelNotFoundError: providerID=x modelID=y'), 'model');
